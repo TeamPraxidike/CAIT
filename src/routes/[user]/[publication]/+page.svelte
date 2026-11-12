@@ -418,76 +418,85 @@
 
 <Meta title={pubView.publication.title} description="CAIT" type="site" />
 
-<div class="flex flex-col col-span-full overflow-x-hidden">
-	<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full object-cover border rounded select-none lg:hidden my-4" draggable="false" />
-	<div class="flex flex-row justify-start items-center mt-20">
+<div class="flex flex-col col-span-full overflow-x-hidden mt-20">
+	<!-- Cover above the title on phones, to the right of it on tablets, in the right column from lg up -->
+	<div class="flex flex-col md:flex-row md:items-start md:gap-6">
+		<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full md:w-2/5 md:flex-none md:order-last aspect-video object-cover border rounded select-none lg:hidden mb-4 md:mb-0" draggable="false" />
+		<div class="flex flex-col flex-1 min-w-0">
+			<div class="flex flex-row justify-start items-center">
 
-		<h2 class="text-lg md:text-xl lg:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
-		{#if data.pubView.publication.isDraft}
-			<div class="bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block self-center mr-6">
-				<p class="text-sm font-semibold">Draft</p>
-			</div>
-		{/if}
-
-		{#if canManagePublication}
-			<div class="space-x-1">
-				<button bind:this={hoverEdit}
-						data-testid="edit-publication"
-						on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
-						type="button" class="btn self-center p-0 m-0">
-					<Icon icon={editIcon} width="24" class="text-surface-700" />
-				</button>
-				<button on:click={promptForDeletion} type="button" class="btn p-0 m-0"
-						data-testid="delete-publication"
-						bind:this={hoverDelete}>
-					<Icon icon={deleteIcon} width="24" class="text-error-400" />
-				</button>
-			</div>
-		{/if}
-	</div>
-
-	{#if pubView.publication.course !== null}
-		<div class="text-surface-700 text-sm md:hidden">
-			<span>Part of the</span>
-			<a href={`/courses/${pubView.publication.course.courseName}`} class="font-semibold text-primary-600 hover:underline">{pubView.publication.course.courseName}</a>
-			<span>course</span>
-		</div>
-	{/if}
-	<!-- Mobile: show publisher below title -->
-	<div class="flex md:hidden flex-col gap-2 ">
-		<UserProp role="Publisher"
-				  userPhotoUrl={pubView.publication.publisher.profilePicData}
-				  view="material"
-				  bind:user={pubView.publication.publisher}
-				  subject={pubView.publication}/>
-
-		{#each pubView.publication.maintainers as maintainer}
-			{#if maintainer.id != pubView.publication.publisher.id}
-				<UserProp role="Maintainer" userPhotoUrl={maintainer.profilePicData}
-						  view="material" user={maintainer} subject={pubView.publication} />
-			{/if}
-		{/each}
-	</div>
-	<div class="flex gap-4 items-center">
-		<div class="flex gap-2">
-			<p class="text-sm text-surface-500">{created}</p>
-
-			{#if isMaterial}
-				{#if pubView.publication.materials.files.length === 1}
-					<Icon
-						icon={IconMapExtension.get(pubView.publication.materials.files.map((f => getFileExtension(f.title)))[0]) || 'vscode-icons:file-type-text'}
-						class="text-xl text-surface-500" />
-				{:else}
-					<Icon icon="clarity:file-group-solid" class="text-xl text-primary-500" />
+				<h2 class="text-lg md:text-xl lg:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
+				{#if data.pubView.publication.isDraft}
+					<div class="bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block self-center mr-6">
+						<p class="text-sm font-semibold">Draft</p>
+					</div>
 				{/if}
-			{:else }
-				<Icon icon="mdi:graph" class="text-xl text-primary-500" />
-			{/if}
-		</div>
 
-		<div class="flex flex-wrap gap-2 my-2">
-			{#each tags as tag}
-				<Tag tagText={tag} removable={false} onView={true} on:FilterTag={tagFilter} />
+				{#if canManagePublication}
+					<div class="space-x-1">
+						<button bind:this={hoverEdit}
+								data-testid="edit-publication"
+								on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
+								type="button" class="btn self-center p-0 m-0">
+							<Icon icon={editIcon} width="24" class="text-surface-700" />
+						</button>
+						<button on:click={promptForDeletion} type="button" class="btn p-0 m-0"
+								data-testid="delete-publication"
+								bind:this={hoverDelete}>
+							<Icon icon={deleteIcon} width="24" class="text-error-400" />
+						</button>
+					</div>
+				{/if}
+			</div>
+
+			<div class="flex flex-wrap gap-4 items-center">
+				<div class="flex gap-2">
+					<p class="text-sm text-surface-500">{created}</p>
+
+					{#if isMaterial}
+						{#if pubView.publication.materials.files.length === 1}
+							<Icon
+								icon={IconMapExtension.get(pubView.publication.materials.files.map((f => getFileExtension(f.title)))[0]) || 'vscode-icons:file-type-text'}
+								class="text-xl text-surface-500" />
+						{:else}
+							<Icon icon="clarity:file-group-solid" class="text-xl text-primary-500" />
+						{/if}
+					{:else }
+						<Icon icon="mdi:graph" class="text-xl text-primary-500" />
+					{/if}
+				</div>
+
+				<div class="flex flex-wrap gap-2 my-2">
+					{#each tags as tag}
+						<Tag tagText={tag} removable={false} onView={true} on:FilterTag={tagFilter} />
+					{/each}
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Mobile and tablet: course and publisher/maintainers below the title (shown in the right column from lg up) -->
+	<div class="lg:hidden flex flex-col gap-3 my-4">
+		{#if pubView.publication.course !== null}
+			<div class="text-surface-700 text-sm">
+				<span>Part of the</span>
+				<a href={`/courses/${pubView.publication.course.courseName}`} class="font-semibold text-primary-600 hover:underline">{pubView.publication.course.courseName}</a>
+				<span>course</span>
+			</div>
+		{/if}
+
+		<div class="grid grid-cols-2 gap-2">
+			<UserProp role="Publisher"
+					  userPhotoUrl={pubView.publication.publisher.profilePicData}
+					  view="material"
+					  bind:user={pubView.publication.publisher}
+					  subject={pubView.publication}/>
+
+			{#each pubView.publication.maintainers as maintainer}
+				{#if maintainer.id != pubView.publication.publisher.id}
+					<UserProp role="Maintainer" userPhotoUrl={maintainer.profilePicData}
+							  view="material" user={maintainer} subject={pubView.publication} />
+				{/if}
 			{/each}
 		</div>
 	</div>
@@ -786,7 +795,7 @@
 		<!--   RIGHT SINGLE 1/4 COLUMN   -->
 		<div class="flex flex-col gap-4">
 			<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full max-h-[400px] object-cover border rounded select-none hidden lg:block" draggable="false"/>
-			<div class="hidden md:flex flex-col gap-2 ">
+			<div class="hidden lg:flex flex-col gap-2 ">
 				<UserProp role="Publisher"
 						  userPhotoUrl={pubView.publication.publisher.profilePicData}
 						  view="material"
@@ -802,7 +811,7 @@
 			</div>
 
 			{#if pubView.publication.course !== null}
-				<div class="text-surface-700 text-sm hidden md:block">
+				<div class="text-surface-700 text-sm hidden lg:block">
 					<span>Part of the</span>
 					<a href={`/courses/${pubView.publication.course.courseName}`} class="font-semibold text-primary-600 hover:underline">{pubView.publication.course.courseName}</a>
 					<span>course</span>
