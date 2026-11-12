@@ -10,7 +10,7 @@
 		UserProp,
 		ShareButton
 	} from '$lib';
-    import {fly} from 'svelte/transition';
+    import {fly, scale} from 'svelte/transition';
     import {TabGroup, Tab} from '@skeletonlabs/skeleton';
 
     import {onMount} from 'svelte';
@@ -369,6 +369,22 @@
 
 	$: deleteIcon = isHoveredDelete ? 'mdi:trash-can' : 'mdi:trash-can-outline';
 	$: editIcon = isHoveredEdit ? 'mdi:pencil' : 'mdi:pencil-outline';
+
+	// Phones get the publication actions behind a menu button, since the icons are too small to tap reliably
+	let actionsMenu: HTMLDivElement;
+	let actionsMenuOpen = false;
+
+	function closeActionsMenuOnOutsideClick(event: MouseEvent) {
+		if (actionsMenuOpen && actionsMenu && !actionsMenu.contains(event.target as Node)) {
+			actionsMenuOpen = false;
+		}
+	}
+
+	function closeActionsMenuOnEscape(event: KeyboardEvent) {
+		if (event.key === 'Escape') actionsMenuOpen = false;
+	}
+
+	const focusOnOpen = (node: HTMLElement) => node.focus();
 	$: canManagePublication =
 		pubView.publication.publisherId === page.data.session?.user.id ||
 		(Array.isArray(pubView.publication.maintainers) &&
@@ -418,6 +434,8 @@
 
 <Meta title={pubView.publication.title} description="CAIT" type="site" />
 
+<svelte:window on:click={closeActionsMenuOnOutsideClick} on:keydown={closeActionsMenuOnEscape} />
+
 <div class="flex flex-col col-span-full overflow-x-hidden mt-20">
 	<!-- Cover above the title on phones, to the right of it on tablets, in the right column from lg up -->
 	<div class="flex flex-col md:flex-row md:items-start md:gap-6">
@@ -425,7 +443,7 @@
 		<div class="flex flex-col flex-1 min-w-0">
 			<div class="flex flex-row justify-start items-center">
 
-				<h2 class="text-lg md:text-xl lg:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
+				<h2 class="text-lg md:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
 				{#if data.pubView.publication.isDraft}
 					<div class="bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block self-center mr-6">
 						<p class="text-sm font-semibold">Draft</p>
@@ -433,17 +451,47 @@
 				{/if}
 
 				{#if canManagePublication}
-					<div class="space-x-1">
+					<!-- Phones: actions behind a menu button. Editing is not offered on phones. -->
+					<div class="relative ml-auto md:hidden" bind:this={actionsMenu}>
+						<button type="button"
+								class="btn-icon w-11 h-11 hover:bg-surface-200 dark:hover:bg-surface-700"
+								aria-label="Publication actions"
+								aria-haspopup="menu"
+								aria-expanded={actionsMenuOpen}
+								data-testid="publication-actions-menu"
+								on:click={() => actionsMenuOpen = !actionsMenuOpen}>
+							<Icon icon="mdi:dots-vertical" width="24" class="text-surface-700 dark:text-surface-200" />
+						</button>
+
+						{#if actionsMenuOpen}
+							<div role="menu"
+								 class="absolute right-0 top-full mt-1 z-10 w-56 p-1 rounded-lg shadow-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-600 origin-top-right"
+								 transition:scale={{ duration: 150, start: 0.9 }}>
+								<button type="button" role="menuitem"
+										use:focusOnOpen
+										data-testid="delete-publication-mobile"
+										class="w-full flex items-center gap-3 px-3 py-3 rounded-md text-error-500 hover:bg-error-500/10 focus:bg-error-500/10 focus:outline-none"
+										on:click={() => { actionsMenuOpen = false; promptForDeletion(); }}>
+									<Icon icon="mdi:trash-can-outline" width="20" />
+									Delete publication
+								</button>
+								<p class="px-3 pt-1 pb-2 text-xs text-surface-500">Editing is available on larger screens.</p>
+							</div>
+						{/if}
+					</div>
+
+					<!-- Tablets and up: edit and delete buttons, with bigger tap areas on tablets -->
+					<div class="hidden md:flex items-center gap-2 lg:gap-1">
 						<button bind:this={hoverEdit}
 								data-testid="edit-publication"
 								on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
-								type="button" class="btn self-center p-0 m-0">
-							<Icon icon={editIcon} width="24" class="text-surface-700" />
+								type="button" class="btn self-center m-0 p-2 lg:p-0">
+							<Icon icon={editIcon} width="24" class="w-7 h-7 lg:w-6 lg:h-6 text-surface-700" />
 						</button>
-						<button on:click={promptForDeletion} type="button" class="btn p-0 m-0"
+						<button on:click={promptForDeletion} type="button" class="btn m-0 p-2 lg:p-0"
 								data-testid="delete-publication"
 								bind:this={hoverDelete}>
-							<Icon icon={deleteIcon} width="24" class="text-error-400" />
+							<Icon icon={deleteIcon} width="24" class="w-7 h-7 lg:w-6 lg:h-6 text-error-400" />
 						</button>
 					</div>
 				{/if}
