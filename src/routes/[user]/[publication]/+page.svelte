@@ -437,13 +437,13 @@
 <svelte:window on:click={closeActionsMenuOnOutsideClick} on:keydown={closeActionsMenuOnEscape} />
 
 <div class="flex flex-col col-span-full overflow-x-hidden mt-20">
-	<!-- Cover above the title on phones, to the right of it on tablets, in the right column from lg up -->
-	<div class="flex flex-col md:flex-row md:items-start md:gap-6">
-		<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full md:w-2/5 md:flex-none md:order-last aspect-video object-cover border rounded select-none lg:hidden mb-4 md:mb-0" draggable="false" />
+	<!-- Cover above the title on phones (below sm), to the right of it from sm, in the right column from lg up -->
+	<div class="flex flex-col sm:flex-row sm:items-start sm:gap-6">
+		<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full sm:w-2/5 sm:flex-none sm:order-last aspect-video object-cover border rounded select-none lg:hidden mb-4 sm:mb-0" draggable="false" />
 		<div class="flex flex-col flex-1 min-w-0">
 			<div class="flex flex-row justify-start items-center">
 
-				<h2 class="text-lg md:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
+				<h2 class="text-lg sm:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
 				{#if data.pubView.publication.isDraft}
 					<div class="bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block self-center mr-6">
 						<p class="text-sm font-semibold">Draft</p>
@@ -451,8 +451,8 @@
 				{/if}
 
 				{#if canManagePublication}
-					<!-- Phones: actions behind a menu button. Editing is not offered on phones. -->
-					<div class="relative ml-auto md:hidden" bind:this={actionsMenu}>
+					<!-- Phones (below sm): actions behind a menu button. Editing is not offered on phones. -->
+					<div class="relative ml-auto sm:hidden" bind:this={actionsMenu}>
 						<button type="button"
 								class="btn-icon w-11 h-11 hover:bg-surface-200 dark:hover:bg-surface-700"
 								aria-label="Publication actions"
@@ -480,8 +480,8 @@
 						{/if}
 					</div>
 
-					<!-- Tablets and up: edit and delete buttons, with bigger tap areas on tablets -->
-					<div class="hidden md:flex items-center gap-2 lg:gap-1">
+					<!-- sm and up: edit and delete buttons, with bigger tap areas below lg -->
+					<div class="hidden sm:flex items-center gap-2 lg:gap-1">
 						<button bind:this={hoverEdit}
 								data-testid="edit-publication"
 								on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
