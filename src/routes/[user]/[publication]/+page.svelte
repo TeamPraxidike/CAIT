@@ -418,7 +418,7 @@
 
 <Meta title={pubView.publication.title} description="CAIT" type="site" />
 
-<div class="flex flex-col col-span-full overflow-x:hidden">
+<div class="flex flex-col col-span-full overflow-x-hidden">
 	<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full object-cover border rounded select-none lg:hidden my-4" draggable="false" />
 	<div class="flex flex-row justify-start items-center mt-20">
 
@@ -454,7 +454,7 @@
 		</div>
 	{/if}
 	<!-- Mobile: show publisher below title -->
-	<div class="md:hidden flex-col gap-2 ">
+	<div class="flex md:hidden flex-col gap-2 ">
 		<UserProp role="Publisher"
 				  userPhotoUrl={pubView.publication.publisher.profilePicData}
 				  view="material"
@@ -527,11 +527,10 @@
 				{/if}
 			</section>
 		</div>
-
-					<section aria-labelledby="description-heading">
-						<h2 id="description-heading" class="text-lg font-semibold text-surface-900 dark:text-surface-50">Description</h2>
-						<p class="mt-1 text-surface-700 dark:text-surface-400 w-full max-w-full break-words whitespace-pre-wrap">{pubView.publication.description}</p>
-					</section>
+		<section aria-labelledby="description-heading">
+			<h2 id="description-heading" class="text-lg font-semibold text-surface-900 dark:text-surface-50">Description</h2>
+			<p class="mt-1 text-surface-700 dark:text-surface-400 w-full max-w-full break-words whitespace-pre-wrap">{pubView.publication.description}</p>
+		</section>
 		{#if isMaterial}
 			<MaterialDetails
 				timeEstimate={pubView.publication.materials.timeEstimate}
@@ -786,7 +785,7 @@
 	{#key pubView.publication.id}
 		<!--   RIGHT SINGLE 1/4 COLUMN   -->
 		<div class="flex flex-col gap-4">
-						<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full max-h-[400px] object-cover border rounded select-none hidden lg:block" draggable="false"/>
+			<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full max-h-[400px] object-cover border rounded select-none hidden lg:block" draggable="false"/>
 			<div class="hidden md:flex flex-col gap-2 ">
 				<UserProp role="Publisher"
 						  userPhotoUrl={pubView.publication.publisher.profilePicData}

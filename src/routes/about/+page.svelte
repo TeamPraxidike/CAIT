@@ -37,7 +37,7 @@
 
 	onMount(() => {
 		if (window.innerWidth < 768) startAutoScroll();
-		return stopAutoScroll();
+		return stopAutoScroll;
 	});
 </script>
 

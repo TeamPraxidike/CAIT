@@ -64,17 +64,6 @@
 
         }
     }
-    const handleSignOut = () => {
-        const url = $page.url.pathname;
-        if(url.includes('edit')){
-            const confirmation = confirm('Data will be lost. Are you sure you want to proceed?');
-            if (confirmation) {
-                supabase.auth.signOut()
-            }
-        } else {
-            supabase.auth.signOut()
-        }
-    }
 
     const defaultProfilePicturePath = "/defaultProfilePic/profile.jpg"
 
@@ -283,11 +272,7 @@
                 </div>
 
 
-                {#if $page.data.session?.user}
-                    <div class="flex gap-2 items-center hidden">
-                        <button on:click={handleSignOut} class="anchor col-start-2">Log out</button>
-                    </div>
-                {:else}
+                {#if !$page.data.session?.user}
                     <a href="/signin" class="btn rounded-lg variant-ghost-primary">
                         Sign In
                     </a>
