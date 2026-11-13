@@ -16,7 +16,7 @@
     import {onMount} from 'svelte';
     import JSZip from 'jszip';
     import Icon from '@iconify/svelte';
-    import type {PublicationView} from './+layout.server';
+    import type {PublicationView, UserPfp} from './+layout.server';
     import {
         getModalStore,
         getToastStore,
@@ -42,6 +42,7 @@
 	import CircuitContributorList from '$lib/components/publication/preview/CircuitContributorList.svelte';
 	import MaterialDetails from '$lib/components/publication/preview/MaterialDetails.svelte';
 	import DraftShareButton from '$lib/components/publication/DraftShareButton.svelte';
+	import MaintainersPreview from '$lib/components/publication/preview/MaintainersPreview.svelte';
 
 	const toastStore = getToastStore();
 	const modalStore = getModalStore();
@@ -385,6 +386,13 @@
 	}
 
 	const focusOnOpen = (node: HTMLElement) => node.focus();
+
+	// Up to this many maintainers are shown as cards; with more, a preview box opens a popup with all of them
+	const MAINTAINER_CARDS_LIMIT = 2;
+	// the layout load adds profilePicData to every maintainer, but the Prisma part of the type hides it from filter()
+	$: otherMaintainers = (pubView.publication.maintainers as UserPfp[]).filter(
+		(maintainer) => maintainer.id !== pubView.publication.publisher.id,
+	);
 	$: canManagePublication =
 		pubView.publication.publisherId === page.data.session?.user.id ||
 		(Array.isArray(pubView.publication.maintainers) &&
@@ -441,18 +449,18 @@
 	<div class="flex flex-col sm:flex-row sm:items-start sm:gap-6">
 		<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full sm:w-2/5 sm:flex-none sm:order-last aspect-video object-cover border rounded select-none lg:hidden mb-4 sm:mb-0" draggable="false" />
 		<div class="flex flex-col flex-1 min-w-0">
-			<div class="flex flex-row justify-start items-center">
+			<div class="flex flex-row justify-start items-start">
 
-				<h2 class="text-lg sm:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
+				<h2 class="min-w-0 text-lg sm:text-2xl xl:text-4xl font-semibold break-words pr-2">{pubView.publication.title}</h2>
 				{#if data.pubView.publication.isDraft}
-					<div class="bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block self-center mr-6">
+					<div class="flex-none bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block mr-6">
 						<p class="text-sm font-semibold">Draft</p>
 					</div>
 				{/if}
 
 				{#if canManagePublication}
 					<!-- Phones (below sm): actions behind a menu button. Editing is not offered on phones. -->
-					<div class="relative ml-auto sm:hidden" bind:this={actionsMenu}>
+					<div class="relative flex-none ml-auto sm:hidden" bind:this={actionsMenu}>
 						<button type="button"
 								class="btn-icon w-11 h-11 hover:bg-surface-200 dark:hover:bg-surface-700"
 								aria-label="Publication actions"
@@ -481,7 +489,7 @@
 					</div>
 
 					<!-- sm and up: edit and delete buttons, with bigger tap areas below lg -->
-					<div class="hidden sm:flex items-center gap-2 lg:gap-1">
+					<div class="hidden sm:flex flex-none items-center gap-2 lg:gap-1">
 						<button bind:this={hoverEdit}
 								data-testid="edit-publication"
 								on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
@@ -540,12 +548,14 @@
 					  bind:user={pubView.publication.publisher}
 					  subject={pubView.publication}/>
 
-			{#each pubView.publication.maintainers as maintainer}
-				{#if maintainer.id != pubView.publication.publisher.id}
+			{#if otherMaintainers.length <= MAINTAINER_CARDS_LIMIT}
+				{#each otherMaintainers as maintainer (maintainer.id)}
 					<UserProp role="Maintainer" userPhotoUrl={maintainer.profilePicData}
 							  view="material" user={maintainer} subject={pubView.publication} />
-				{/if}
-			{/each}
+				{/each}
+			{:else}
+				<MaintainersPreview maintainers={otherMaintainers} subject={pubView.publication} testId="maintainers-preview-compact" />
+			{/if}
 		</div>
 	</div>
 </div>
@@ -850,12 +860,14 @@
 						  bind:user={pubView.publication.publisher}
 						  subject={pubView.publication}/>
 
-				{#each pubView.publication.maintainers as maintainer}
-					{#if maintainer.id != pubView.publication.publisher.id}
+				{#if otherMaintainers.length <= MAINTAINER_CARDS_LIMIT}
+					{#each otherMaintainers as maintainer (maintainer.id)}
 						<UserProp role="Maintainer" userPhotoUrl={maintainer.profilePicData}
-								view="material" user={maintainer} subject={pubView.publication} />
-					{/if}
-				{/each}
+								  view="material" user={maintainer} subject={pubView.publication} />
+					{/each}
+				{:else}
+					<MaintainersPreview maintainers={otherMaintainers} subject={pubView.publication} />
+				{/if}
 			</div>
 
 			{#if pubView.publication.course !== null}
