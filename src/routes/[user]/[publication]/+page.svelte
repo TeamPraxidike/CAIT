@@ -39,7 +39,8 @@
     import { SvelteFlowProvider } from '@xyflow/svelte';
     import type { NodeInfo } from '$lib/components/circuits/methods/CircuitTypes';
 	import type {FetchedFileArray, FetchedFileItem} from '$lib/database';
-	import CircuitContributorList from '$lib/components/publication/preview/CircuitContributorList.svelte';
+	import ContributorsPreview from '$lib/components/publication/preview/ContributorsPreview.svelte';
+	import type { Contributor } from '$lib/components/publication/preview/ContributorsModal.svelte';
 	import MaterialDetails from '$lib/components/publication/preview/MaterialDetails.svelte';
 	import DraftShareButton from '$lib/components/publication/DraftShareButton.svelte';
 	import MaintainersPreview from '$lib/components/publication/preview/MaintainersPreview.svelte';
@@ -425,19 +426,23 @@
 		}
 	});
 
-	type CircuitContributor = {
-		publisherId: string;
-		username: string;
-		profilePicData?: string | null;
-	};
-
+	// One entry per publisher of the circuit's nodes. A Map keyed by user id drops the
+	// duplicates when someone made several of the nodes, and keeps the order of first appearance.
 	$: circuitContributors = isMaterial
 		? []
-		: pubView.publication.circuit.nodes.map((node): CircuitContributor => ({
-			publisherId: node.publication.publisherId,
-			username: node.publication.publisher.username,
-			profilePicData: node.publication.publisher.profilePicData,
-		}));
+		: Array.from(
+			new Map(
+				pubView.publication.circuit.nodes.map((node): [string, Contributor] => {
+					const publisher = node.publication.publisher;
+					return [publisher.id, {
+						id: publisher.id,
+						username: publisher.username,
+						name: `${publisher.firstName} ${publisher.lastName}`,
+						profilePicData: publisher.profilePicData,
+					}];
+				})
+			).values()
+		);
 </script>
 
 <Meta title={pubView.publication.title} description="CAIT" type="site" />
@@ -557,6 +562,10 @@
 				<MaintainersPreview maintainers={otherMaintainers} subject={pubView.publication} testId="maintainers-preview-compact" />
 			{/if}
 		</div>
+
+		{#if circuitContributors.length > 0}
+			<ContributorsPreview contributors={circuitContributors} testId="contributors-preview-compact" />
+		{/if}
 	</div>
 </div>
 <div class="col-span-full grid grid-cols-1 gap-8 lg:grid-cols-4 lg:gap-12 items-start w-full">
@@ -850,10 +859,10 @@
 	</div>
 
 	{#key pubView.publication.id}
-		<!--   RIGHT SINGLE 1/4 COLUMN   -->
-		<div class="flex flex-col gap-4">
-			<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full max-h-[400px] object-cover border rounded select-none hidden lg:block" draggable="false"/>
-			<div class="hidden lg:flex flex-col gap-2 ">
+		<!--   RIGHT SINGLE 1/4 COLUMN (desktop only, below lg its content is in the block under the title)   -->
+		<div class="hidden lg:flex flex-col gap-4">
+			<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full max-h-[400px] object-cover border rounded select-none" draggable="false"/>
+			<div class="flex flex-col gap-2">
 				<UserProp role="Publisher"
 						  userPhotoUrl={pubView.publication.publisher.profilePicData}
 						  view="material"
@@ -871,15 +880,15 @@
 			</div>
 
 			{#if pubView.publication.course !== null}
-				<div class="text-surface-700 text-sm hidden lg:block">
+				<div class="text-surface-700 text-sm">
 					<span>Part of the</span>
 					<a href={`/courses/${pubView.publication.course.courseName}`} class="font-semibold text-primary-600 hover:underline">{pubView.publication.course.courseName}</a>
 					<span>course</span>
 				</div>
 			{/if}
 
-			{#if !isMaterial}
-				<CircuitContributorList contributors={circuitContributors} />
+			{#if circuitContributors.length > 0}
+				<ContributorsPreview contributors={circuitContributors} />
 			{/if}
 		</div>
 	{/key}
