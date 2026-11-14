@@ -258,7 +258,8 @@
 
                 <div class="flex items-center gap-2">
                     {#if $page.data.session?.user}
-                        <a on:click={confirmPublishReset} href="/publish" class="btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-primary-600 text-surface-50 hover:opacity-60 transition duration-400">
+                        <!-- hidden on phones (below sm): publishing needs a larger screen -->
+                        <a on:click={confirmPublishReset} href="/publish" class="hidden sm:inline-flex btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-primary-600 text-surface-50 hover:opacity-60 transition duration-400">
                             Publish
                         </a>
                     {/if}
