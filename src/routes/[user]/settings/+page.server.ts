@@ -33,6 +33,7 @@ export const actions: Actions = {
 		const session = await event.locals.safeGetSession();
 		if (!session?.user) throw redirect(303, '/signin');
 
-		await event.fetch(`/api/user/${session.user.id}`, { method: 'DELETE' });
+		const response = await event.fetch(`/api/user/${session.user.id}`, { method: 'DELETE' });
+		if (!response.ok) return fail(response.status, { deleteFailed: true });
 	}
 } satisfies Actions;

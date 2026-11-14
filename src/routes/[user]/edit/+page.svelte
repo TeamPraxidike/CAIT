@@ -89,7 +89,8 @@
 	Edit Profile
 </h3>
 
-<form enctype="multipart/form-data" method="POST" action="?/edit" class="col-span-6 flex flex-col gap-8"
+<!-- full grid width, then a readable max width centered inside it (same as the settings page) -->
+<form enctype="multipart/form-data" method="POST" action="?/edit" class="col-span-full w-full max-w-xl mx-auto flex flex-col gap-8"
 	  use:enhance={async ({formData}) => {
 		formData.append('userId', data.user.id);
 

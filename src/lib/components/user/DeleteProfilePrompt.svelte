@@ -7,9 +7,10 @@
 
 	const modal: ModalSettings = {
 		type: 'confirm',
-		title: 'Delete your profile',
-		body: `This will permanently remove your profile information and cannot be undone. Your published materials will remain but links to your profile will be removed. If you're sure, confirm below.`,
-		buttonTextSubmit: 'Delete profile',
+		title: 'Delete your account',
+		// keep in line with what DELETE /api/user/[id] really does (it also deletes the user's publications, see CAI-213)
+		body: `This permanently deletes your account and your publications. This cannot be undone. If you're sure, confirm below.`,
+		buttonTextSubmit: 'Delete account',
 		buttonTextCancel: 'Cancel',
 		response: async (confirmed: boolean) => {
 			if (confirmed && onConfirmFn) {

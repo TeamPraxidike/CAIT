@@ -4,7 +4,7 @@
 	import type { ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import { getToastStore } from '@skeletonlabs/skeleton';
-	import { invalidate } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
  	import DeleteProfilePrompt from '$lib/components/user/DeleteProfilePrompt.svelte';
 
 	export let data: LayoutData;
@@ -65,7 +65,8 @@
 
 <DeleteProfilePrompt bind:this={deletePrompt} />
 
-<div class="col-span-6 flex flex-col gap-8 mt-8">
+<!-- full grid width, then a readable max width centered inside it (same at every screen size) -->
+<div class="col-span-full w-full max-w-xl mx-auto flex flex-col gap-8 mt-8">
 	<h3 class="text-xl text-surface-900 text-center dark:text-surface-50">Settings</h3>
 
 	<form
@@ -112,20 +113,37 @@
 		<button type="submit" class="btn variant-filled-primary self-start">Save</button>
 	</form>
 
-	<form
-		id="deleteProfileForm"
-		method="POST"
-		action="?/deleteUserProfile"
-		class="flex flex-col gap-6"
-		use:enhance={() => {
-			return async ({ update }) => {
-				await update({ reset: false });
-				invalidate('supabase:auth').catch(() => {});
-			};
-		}}
-	>
-		<button on:click={promptForDeletion} type="button" class="btn variant-filled-error self-start">
-			Delete Profile
-		</button>
-	</form>
+	<!-- the only place to delete your own account; kept apart from the profile page on purpose -->
+	<section class="flex flex-col gap-3 pt-6 border-t border-surface-300 dark:border-surface-600"
+			 aria-labelledby="delete-account-heading">
+		<h4 id="delete-account-heading" class="text-lg text-surface-900 dark:text-surface-50">Delete account</h4>
+		<p class="text-sm text-surface-600 dark:text-surface-300">
+			Permanently deletes your account, including your publications. This cannot be undone.
+		</p>
+		<form
+			id="deleteProfileForm"
+			method="POST"
+			action="?/deleteUserProfile"
+			use:enhance={() => {
+				// handled here instead of update(): the account is gone, so sign out and leave the page
+				return async ({ result }) => {
+					if (result.type === 'success') {
+						await data.supabase.auth.signOut();
+						await goto('/');
+					} else {
+						toastStore.trigger({
+							message: 'Could not delete your account, please try again.',
+							background: 'bg-error-200',
+							classes: 'text-surface-900',
+						});
+					}
+				};
+			}}
+		>
+			<button on:click={promptForDeletion} type="button" data-testid="delete-account"
+					class="btn variant-ghost-error">
+				Delete account
+			</button>
+		</form>
+	</section>
 </div>

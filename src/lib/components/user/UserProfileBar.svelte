@@ -144,9 +144,10 @@
                            dark:bg-surface-700">Settings</a>
                     </div>
                 {/if}
-				{#if canDeleteUser()}
+				<!-- moderation only: deleting your own account is under Settings -->
+				{#if canDeleteUser() && !currentlyAuth()}
 					<button type="button" class="btn bg-error-500 text-white rounded-lg" on:click={confirmUserDeletion}>
-						{currentlyAuth() ? 'Delete Account' : 'Delete User'}
+						Delete User
 					</button>
 				{/if}
             </div>
@@ -190,15 +191,16 @@
         </p>
         {#if currentlyAuth()}
             <div class="flex gap-4">
-                <a type="button" href="./edit" class="btn bg-surface-800 text-surface-50 rounded-lg
+                <a type="button" href="/{user.username}/edit" class="btn bg-surface-800 text-surface-50 rounded-lg
                                dark:bg-surface-700">Edit Profile</a>
-                <a type="button" href="./settings" class="btn bg-surface-800 text-surface-50 rounded-lg
+                <a type="button" href="/{user.username}/settings" class="btn bg-surface-800 text-surface-50 rounded-lg
                                dark:bg-surface-700">Settings</a>
             </div>
         {/if}
-		{#if canDeleteUser()}
+		<!-- moderation only: deleting your own account is under Settings -->
+		{#if canDeleteUser() && !currentlyAuth()}
 			<button type="button" class="btn bg-error-500 text-white rounded-lg" on:click={confirmUserDeletion}>
-				{currentlyAuth() ? 'Delete Account' : 'Delete User'}
+				Delete User
 			</button>
 		{/if}
     </div>
