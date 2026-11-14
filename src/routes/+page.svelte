@@ -14,33 +14,41 @@
 
 <Meta title="Home" description="CAIT" type="site" />
 
-<section id="hero" class="col-span-4 flex gap-y-8 flex-col-reverse row-start-1 items-center
+<!-- phone: art, text, divider stacked; md+: text and art side by side in a grid -->
+<section id="hero" class="col-span-4 flex gap-y-8 flex-col row-start-1 items-center
                 md:col-span-8 md:gap-12 md:grid md:grid-cols-6
                 lg:col-span-12 lg:grid-cols-12 lg:gap-6">
 
 	<!--    Hero Text Group    -->
-	<div class="flex flex-col gap-9 z-10
-                    md:mt-52 md:gap-6 md:col-start-1 md:col-span-3 md:row-start-1
-                    lg:mt-80 lg:gap-6 lg:col-start-1 lg:col-span-5">
+	<!-- md+: anchored to the bottom of the art, next to the pile of books. A fixed top margin
+	     only lines up at one width, since the art scales with the screen -->
+	<div class="flex flex-col gap-4 md:gap-6 z-10
+                    md:self-end md:pb-6 md:col-start-1 md:col-span-3 md:row-start-1
+                    lg:pb-12 lg:col-start-1 lg:col-span-5">
 
 		<!--  Hero Heading  -->
-		<section class="flex flex-col gap-4" aria-label="Hero section">
-			<img alt="Logo of CAIT with text" data-testid="xl-hero" class="w-1/2 mx-auto md:mx-0" src="/images/home/caitText.png">
-			<h2 class="xl:pr-10 xl:text-1xl dark:text-surface-200">
-				Community Archive for Integrated Teaching: Contribute and search for
-				lecture materials, assignments, exam questions and more!
-			</h2>
+		<!-- phone: text kept close together; md+: the original, roomier spacing -->
+		<section class="flex flex-col gap-2 md:gap-4" aria-label="Hero section">
+			<!-- phone: centered right under the art; md+: above the title, left aligned -->
+			<img alt="Logo of CAIT with text" data-testid="hero-logo" class="w-1/2 mx-auto md:mx-0 mb-1 md:mb-0" src="/images/home/caitText.png">
+			<!-- the page's main heading (there was no h1 on the home page) -->
+			<h1 class="text-lg sm:text-xl lg:text-2xl font-semibold text-surface-900 dark:text-surface-50">
+				Community Archive for Integrated Teaching
+			</h1>
+			<p class="text-base lg:text-lg xl:pr-10 dark:text-surface-200">
+				Contribute and search for lecture materials, assignments, exam questions and more!
+			</p>
 		</section>
-		<a href="/browse">
-			<button class="btn p-3 text-surface-100 rounded-lg bg-primary-700 font-bold">
-				See Publications
-			</button>
+		<a href="/browse" class="btn self-start p-3 text-surface-100 rounded-lg bg-primary-700 font-bold">
+			See Publications
 		</a>
 	</div>
-	<section class="w-full md:col-span-3 md:w-full lg:col-start-6 lg:col-span-7" aria-label="Hero image">
-		<img alt="Hero welcoming art" data-testid="xl-hero" class="w-full" src="/images/home/heroArt.png">
+	<!-- order-first: on phones the art comes before the text -->
+	<section class="order-first md:order-none w-full max-w-sm mx-auto md:max-w-none md:mx-0 md:col-span-3 lg:col-start-6 lg:col-span-7" aria-label="Hero image">
+		<img alt="Hero welcoming art" data-testid="hero-art" class="w-full" src="/images/home/heroArt.png">
 	</section>
-	<hr class="col-span-full row-start-2">
+	<!-- w-full: in the phone flex column, items-center would otherwise shrink the line to nothing -->
+	<hr class="w-full col-span-full row-start-2">
 </section>
 
 <main class="col-span-full my-20 flex flex-col gap-12">
@@ -92,7 +100,7 @@
 	</div>
 
 
-		<Section title="Materials" description={matDescription} subtitle="Share your resources" onAbout={true} mdFlex="md:flex-row-reverse" iconList={true}>
+		<Section title="Materials" description={matDescription} subtitle="Share your resources" onAbout={true} reverse iconList={true}>
 			<svelte:fragment slot="visual">
 				{#if data.featuredPublication}
 					<PublicationCard
@@ -113,5 +121,5 @@
 		</Section>
 
 	<Section title="Circuits" description={circuitDescription} subtitle="Define your workflow" onAbout={true} img="/images/about/circuit.png" isImageWider={true}/>
-	<Section title="Reputation" description={repText}  subtitle="Community contribution and activity" onAbout={true} userList={data.topUsers} mdFlex="md:flex-row-reverse"/>
+	<Section title="Reputation" description={repText}  subtitle="Community contribution and activity" onAbout={true} userList={data.topUsers} reverse/>
 </main>
