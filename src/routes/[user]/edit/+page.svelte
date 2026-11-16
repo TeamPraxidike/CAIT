@@ -3,7 +3,8 @@
 	import type { LayoutData } from '../$types';
 	import type { ActionData } from './$types';
 	import { FileButton, getToastStore } from '@skeletonlabs/skeleton';
-	import { enhance } from '$app/forms';
+	import { applyAction, enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import { downloadFileFromSupabase } from '$lib/util/file';
@@ -26,19 +27,23 @@
 	});
 
 	const toastStore = getToastStore();
-	$: if (form?.status === 400) {
+	$: if (form?.success) {
+		toastStore.trigger({
+			message: 'User profile updated successfully',
+			background: 'bg-success-200',
+			classes: 'text-surface-900',
+		});
+	} else if (form?.status === 400) {
 		toastStore.trigger({
 			message: `Malformed information, please check your inputs: ${form?.message}`,
 			background: 'bg-warning-200',
 			classes: 'text-surface-900',
-
 		});
 	} else if (form?.status === 500) {
 		toastStore.trigger({
 			message: 'An error occurred, please try again later or contact support',
 			background: 'bg-error-200',
 			classes: 'text-surface-900',
-
 		});
 	}
 
@@ -51,9 +56,6 @@
 		if (eventFiles) {
 			if (eventFiles[0].type === 'image/jpeg' || eventFiles[0].type === 'image/png') {
 				return eventFiles[0];
-				// const buffer = await eventFiles[0].arrayBuffer();
-				// const base64Image = btoa(String.fromCharCode(...new Uint8Array(buffer)));
-				// profilePic = { data: base64Image };
 			} else {
 				toastStore.trigger({
 					message: 'Invalid file type, please upload a .jpg or .png file',
@@ -101,6 +103,18 @@
 
 		formData.append('profilePicSet', profilePic);
 		formData.append('email', data.user.email);
+
+		return async ({ result, update }) => {
+			// A changed first or last name gives a new username (see editUser), and with it a new URL for this page.
+			// Move to the new URL first (reloading all data, so e.g. the header links follow), then show the result there.
+			if (result.type === 'success' && result.data?.username && result.data.username !== data.user.username) {
+				await goto(`/${result.data.username}/edit`, { replaceState: true, invalidateAll: true });
+				await applyAction(result);
+			} else {
+				// stay on the page, reload its data and fill `form`, which shows the toast
+				await update({ reset: false });
+			}
+		};
 	  }}>
 
 	{#if profilePicPromise !== null}
@@ -150,5 +164,5 @@
 		</label>
 		<textarea minlength="1" name="aboutMe" id="aboutMe" class="rounded-lg w-full focus:border-primary-400 focus:ring-0" rows="3" bind:value={data.user.aboutMe} />
 	</div>
-	<button type="submit" class="btn">Save</button>
+	<button type="submit" class="btn variant-filled-primary self-start">Save</button>
 </form>

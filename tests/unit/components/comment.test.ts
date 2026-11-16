@@ -122,7 +122,13 @@ describe('Comments', () => {
 		});
 		expect(instance).toBeTruthy();
 		expect(host.innerHTML).not.toContain('Edited');
-		const replyForm = host.querySelector('.col-start-2.hidden');
+		const replyForm = host.querySelector('[data-testid="reply-form"]');
 		expect(replyForm).toBeTruthy();
+		expect(replyForm).toHaveClass('hidden');
+		// replies can't be replied to: no "Reply" button outside the (hidden) reply form,
+		// whose own submit button is also labelled "Reply"; the phone "Reply" badge is a span, not a button
+		const replyButton = [...host.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === 'Reply' && !replyForm?.contains(b));
+		expect(replyButton).toBeUndefined();
 	});
 });

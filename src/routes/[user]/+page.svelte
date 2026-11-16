@@ -68,7 +68,8 @@
 
 
 
-<div class="col-span-8">
+<!-- below lg full width under the profile card; from lg next to it (the card takes 4 of 12, xl: 3 of 12) -->
+<div class="col-span-full lg:col-span-8 xl:col-span-9 min-w-0">
     {#if page.data.session?.user.id === user.id}
         <TabGroup justify="justify-center" class="col-span-8 lg:col-span-full">
             <Tab bind:group={tabSet} name="tab1" value={1}>
@@ -141,7 +142,7 @@
             {#if posts.length === 0}
                 <p class="col-span-full text-center">So empty... There are no publications here</p>
             {:else}
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each cardPosts as publication}
 						<div class="col-span-1">
 							<PublicationCard imgSrc={publication.coverPicData}

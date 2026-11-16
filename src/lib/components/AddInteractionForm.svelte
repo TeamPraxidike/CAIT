@@ -53,7 +53,8 @@
 
 
 <!-- a reply form is indented like the replies themselves (see Comment.svelte) -->
-<div class="{addComment ? '' : 'ml-6 md:ml-16'} {display} mb-2 gap-2 items-start">
+<div class="{addComment ? '' : 'ml-6 md:ml-16'} {display} mb-2 gap-2 items-start"
+	 data-testid={addComment ? undefined : 'reply-form'}>
 	<img class="w-10 h-10 md:w-14 md:h-14 rounded-full border flex-none"
 		 src={publisher.profilePicData ? publisher.profilePicData : defaultProfilePicturePath}
 		 alt="Your avatar" />

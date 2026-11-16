@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
+import { isPlaceholderUsername } from '$lib/util/username';
 
 export const load: PageServerLoad = async ({
 	url, fetch, locals
@@ -29,10 +30,9 @@ export const load: PageServerLoad = async ({
 
 	const userResJson = await userRes.json();
 
-	// TODO: not the best check but it works
-	// if the firstName is included, then we have already created a username => already registered
-	// otherwise the username is a uuid by default, so the user is a first-timer
-	if (userResJson.user.username.includes(userResJson.user.firstName)) {
+	// a new account's username is a uuid placeholder until the name-based one is created after the first login,
+	// so anything else means the user has been here before
+	if (!isPlaceholderUsername(userResJson.user.username)) {
 		throw redirect(303, '/browse');
 	}
 
