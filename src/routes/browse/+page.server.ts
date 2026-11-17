@@ -61,7 +61,9 @@ export async function load({ url, fetch, locals }) {
 
 	}
 
-	async function fetchCourses(): Promise<CourseWithProcessedProfilePic[]> {
+	// Like the other lists, gives undefined when loading fails; the page shows a message for it.
+	// (Rejecting here could end as an unhandled rejection on the server, since this promise is streamed to the page.)
+	async function fetchCourses(): Promise<CourseWithProcessedProfilePic[] | undefined> {
 		try{
 			const res = await fetch(`/api/course-extended`);
 
@@ -72,7 +74,6 @@ export async function load({ url, fetch, locals }) {
 		}
 		catch (err) {
 			console.error('Error while getting courses, page.server:\n', err);
-			throw err;
 		}
 
 	}
