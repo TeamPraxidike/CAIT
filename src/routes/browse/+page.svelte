@@ -135,6 +135,7 @@
 
 	async function sendFiltersToAPI() {
 		searchActive = false;
+		showBottomPaginator = false;
 		const queryParams = new URLSearchParams({
 			type: pageType
 		});
@@ -147,6 +148,8 @@
 		if (sortByText !== 'Most Recent') queryParams.set('sort', sortByText);
 		if (searchWord !== '') queryParams.set('q', searchWord);
 		if (numberNodes != undefined && Number.parseInt(numberNodes) !== 0) queryParams.set('limit', numberNodes);
+		// the first page of results has the page size chosen in the paginator (the API defaults to 9)
+		queryParams.set('amount', amount.toString());
 
 		const s = pageType === PageType.MATERIALS ? 'material' : 'circuit';
 		const url = `/api/${s}?${queryParams.toString()}`;
@@ -176,10 +179,16 @@
 			})
 			.catch(error => {
 				console.error('There was a problem with the fetch operation:', error);
+			})
+			.finally(() => {
+				showBottomPaginator = true;
 			});
 	}
 
 	let page = 0;
+	// The bottom paginator is hidden while cards load (they are replaced by "Loading..."),
+	// otherwise it jumps up under the loading text and back down when the cards arrive
+	let showBottomPaginator = true;
 
 	function onPageChange(e: CustomEvent): void {
 		page = e.detail;
@@ -196,11 +205,18 @@
 		fetchPromise = changePage(amount, page);
 	}
 
-	async function changePage(amount: number, pageNum: number) {
+	/**
+	 * Fetches one page of publications.
+	 * The paginator replaces the list with the chosen page; "Load more" (append) adds the next items after the ones shown.
+	 */
+	async function changePage(amount: number, pageNum: number, append: boolean = false) {
+		showBottomPaginator = false;
 		const ids = pageType === PageType.MATERIALS ? idsMat : idsCirc;
+		const shown = pageType === PageType.MATERIALS ? materials.length : circuits.length;
+		const start = append ? shown : pageNum * amount;
 		const queryParams = new URLSearchParams({
 			type: pageType,
-			ids: ids.slice(pageNum * amount, (pageNum + 1) * amount).join(',')
+			ids: ids.slice(start, start + amount).join(',')
 		});
 
 		if (sortByText !== 'Most Recent') queryParams.set('sort', sortByText);
@@ -219,26 +235,80 @@
 			})
 			.then(data => {
 				if (s === 'material') {
-					materials = data.publications.map(x => ({
+					const fetched = data.publications.map(x => ({
 						id: x.materials.id,
 						publication: x,
 						coverPicData: x.coverPicData,
 						publisher: x.publisher,
 						encapsulatingType: x.materials.encapsulatingType
 					}));
+					materials = append ? [...materials, ...fetched] : fetched;
 				} else {
-					circuits = data.publications.map(x => ({
+					const fetched = data.publications.map(x => ({
 						id: x.circuit.id,
 						publication: x,
 						coverPicData: x.coverPicData,
 						publisher: x.publisher
 					}));
+					circuits = append ? [...circuits, ...fetched] : fetched;
 				}
 			})
 			.catch(error => {
 				console.error('There was a problem with the fetch operation:', error);
+			})
+			.finally(() => {
+				showBottomPaginator = true;
 			});
-	};
+	}
+
+	// Only materials and circuits are paginated; people and courses show everything at once
+	$: isPaginated = pageType === PageType.MATERIALS || pageType === PageType.CIRCUITS;
+	$: shownCount = pageType === PageType.CIRCUITS ? circuits.length : materials.length;
+	$: totalCount = pageType === PageType.CIRCUITS ? idsCirc.length : idsMat.length;
+
+	// "Load more" keeps its own loading state, so the cards already shown stay on screen while the next ones load
+	let loadingMore = false;
+	async function loadMore() {
+		if (loadingMore) return;
+		loadingMore = true;
+		await changePage(amount, 0, true);
+		loadingMore = false;
+	}
+
+	// Phones (below sm, 640px) use "Load more", which adds to the list; from sm the paginator shows one page at a time.
+	// When the width crosses sm (e.g. rotating a phone), start again from the first page so the list matches the control.
+	onMount(() => {
+		const smQuery = window.matchMedia('(min-width: 640px)');
+		const backToFirstPage = () => {
+			if (!isPaginated) return;
+			page = 0;
+			paginationSettings.page = 0;
+			fetchPromise = changePage(amount, 0);
+		};
+		smQuery.addEventListener('change', backToFirstPage);
+		return () => smQuery.removeEventListener('change', backToFirstPage);
+	});
+
+	// The bottom paginator only shows when the cards fill at least two rows.
+	// How many cards fit in a row depends on the width (auto-fill below lg, 3 from lg), so ask the grid itself.
+	let resultsGrid: HTMLElement;
+	let columnCount = 1;
+	onMount(() => {
+		const countColumns = () => {
+			// the used column sizes, e.g. "236px 236px 236px" for 3 columns
+			columnCount = getComputedStyle(resultsGrid).gridTemplateColumns.split(' ').filter(Boolean).length;
+		};
+		const observer = new ResizeObserver(countColumns);
+		observer.observe(resultsGrid);
+		return () => observer.disconnect();
+	});
+	$: hasSecondRow = shownCount > columnCount;
+
+	// The bottom paginator also takes you back to the top of the page, where the new page starts
+	function onBottomPageChange(e: CustomEvent): void {
+		onPageChange(e);
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	}
 
 	let searchActive = false;
 	$:applyBackground = searchActive ? 'bg-primary-600  hover:bg-opacity-75' : 'bg-surface-400';
@@ -328,7 +398,9 @@
 			   on:SearchQuery={onSearch} on:SemanticSearchQuery={onSemanticSearch} />
 </div>
 
-<div class="col-span-full md:col-span-3 border-gray-700">
+<!-- The page grid has 4 columns on phones, 8 from md and 12 from lg (generic/Grid.svelte),
+     so filters and results only sit side by side from lg (3 + 9 of 12). Below lg they stack. -->
+<div class="col-span-full lg:col-span-3 border-gray-700">
 
 	<div class="flex">
 		<div>
@@ -386,14 +458,19 @@
 	{/if}
 </div>
 
-<div class="col-span-full md:col-span-9 grid grid-cols-1 md:grid-cols-3 gap-2 auto-rows-min">
-	{#if (pageType !== PageType.PEOPLE) && (pageType !== PageType.SEMANTIC) }
-		<div class="col-span-full">
+<!-- below lg: as many columns as fit, each at least 14rem, so cards keep about their laptop width instead of stretching -->
+<div bind:this={resultsGrid}
+	 class="col-span-full lg:col-span-9 grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] lg:grid-cols-3 gap-2 auto-rows-min">
+	{#if isPaginated}
+		<!-- paginator from sm (phones get "Load more" at the bottom instead) -->
+		<div class="col-span-full hidden sm:block" data-testid="paginator-top">
 			<Paginator
 				bind:settings={paginationSettings}
 				showFirstLastButtons="{true}"
 				showPreviousNextButtons="{true}"
 				on:page={onPageChange} on:amount={onAmountChange}
+				select="select w-auto min-w-0"
+				class="!flex-row !space-y-0 gap-2 [&_.paginator-label]:w-auto"
 			/>
 		</div>
 	{/if}
@@ -516,6 +593,33 @@
 			<!--TODO: Change color-->
 			<p style="color: red">Error while loading semantic search results. Reload the page to try again</p>
 		{/await}
+	{/if}
+
+	{#if isPaginated && totalCount > 0}
+		<!-- same paginator again under the results, from sm; the page size is only chosen at the top -->
+		{#if showBottomPaginator && hasSecondRow}
+			<div class="col-span-full hidden sm:block mt-2" data-testid="paginator-bottom">
+				<Paginator
+					bind:settings={paginationSettings}
+					showFirstLastButtons="{true}"
+					showPreviousNextButtons="{true}"
+					on:page={onBottomPageChange}
+					justify="justify-end"
+					class="!flex-row !space-y-0 [&_.paginator-label]:hidden"
+				/>
+			</div>
+		{/if}
+
+		<!-- phones: add the next page under the cards instead of paging -->
+		<div class="col-span-full sm:hidden flex flex-col items-center gap-2 mt-2" data-testid="load-more">
+			<p class="text-sm text-surface-600 dark:text-surface-300">Showing {shownCount} of {totalCount}</p>
+			{#if shownCount < totalCount}
+				<button type="button" class="btn rounded-lg variant-filled-primary"
+						on:click={loadMore} disabled={loadingMore}>
+					{loadingMore ? 'Loading…' : 'Load more'}
+				</button>
+			{/if}
+		</div>
 	{/if}
 </div>
 

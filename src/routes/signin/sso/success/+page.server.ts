@@ -61,4 +61,4 @@ export const load: PageServerLoad = async ({
 	return {
 		putUsernameRequest: putUsername(),
 	};
-};
+};
