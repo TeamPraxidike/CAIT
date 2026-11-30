@@ -13,6 +13,7 @@
 	import SemanticSearchIntro from '$lib/components/browse/SemanticSearchIntro.svelte';
 	import { BROWSABLE_PAGE_TYPES, PageType, toPageType } from '$lib/util/frontendTypes';
 	import type { CourseWithProcessedProfilePic } from '../api/course-extended/+server';
+	import type { SemanticSearchResult } from '../api/semanticsearch/+server';
 
 	export let data: PageServerData;
 	let searchWord: string = '';
@@ -109,7 +110,7 @@
 		pageType = lastPaginationType;
 	}
 
-	let semanticPromise: Promise<any> | null = null;
+	let semanticPromise: Promise<SemanticSearchResult[]> | null = null;
 
 	// Semantic search needs a logged-in user
 	// If the session ends while it is on (e.g. logging out in another tab), it is switched off.
@@ -121,7 +122,7 @@
 		semanticPromise = sendMessageToSemantic(searchWord);
 	};
 
-	async function sendMessageToSemantic(inputMessage: string) {
+	async function sendMessageToSemantic(inputMessage: string): Promise<SemanticSearchResult[]> {
 		searchActive = false;
 		const messageToSend = inputMessage.trim();
 
@@ -483,7 +484,7 @@
 
 <Meta title="Browse" description="Browse CAIT publications - slides, videos, exam questions etc." type="website" />
 
-<div class="col-span-full mt-24 mb-6 flex gap-2">
+<div class="col-span-full mt-6 lg:mt-24 mb-6 flex gap-2">
 	<div class="flex-1 min-w-0">
 		<SearchBar searchType={pageType} bind:isSemanticActive={isSemanticActive} bind:inputKeywords={searchWord}
 				   showSemanticToggle={isLoggedIn}
