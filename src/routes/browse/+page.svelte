@@ -1,15 +1,16 @@
 <script lang="ts">
 	import { MaterialTypes, Meta, PublicationCard, SearchBar, UserProp } from '$lib';
 	import { goto } from '$app/navigation';
+	// renamed: this page already has a `page` variable (the paginator's page number)
+	import { page as pageStore } from '$app/stores';
 	import type { PageServerData } from './$types';
 	import type { Publication, User } from '@prisma/client';
 	import { onMount } from 'svelte';
 	import Icon from '@iconify/svelte';
 	import {getToastStore, type PaginationSettings, Paginator, ProgressRadial, SlideToggle} from '@skeletonlabs/skeleton';
-	import DropdownSelect from '$lib/components/designSystem/DropdownSelect.svelte';
-	import {semanticSearchActive} from '$lib/stores/semanticSearchActive'
 	import CourseCard from '$lib/components/CourseCard.svelte';
 	import BrowseFilters from '$lib/components/browse/BrowseFilters.svelte';
+	import SemanticSearchIntro from '$lib/components/browse/SemanticSearchIntro.svelte';
 	import { BROWSABLE_PAGE_TYPES, PageType, toPageType } from '$lib/util/frontendTypes';
 	import type { CourseWithProcessedProfilePic } from '../api/course-extended/+server';
 
@@ -103,15 +104,17 @@
 	$: if (isSemanticActive) {
 		lastPaginationType = pageType
 		pageType = PageType.SEMANTIC;
-		// updates the store so we close all open dropdowns
-		$semanticSearchActive = true;
 	}
 	$: if (!isSemanticActive) {
 		pageType = lastPaginationType;
-		$semanticSearchActive = false;
 	}
 
 	let semanticPromise: Promise<any> | null = null;
+
+	// Semantic search needs a logged-in user
+	// If the session ends while it is on (e.g. logging out in another tab), it is switched off.
+	$: isLoggedIn = !!$pageStore.data.session?.user;
+	$: if (!isLoggedIn) isSemanticActive = false;
 
 	const onSemanticSearch = () => {
 		if (searchWord.trim() === '') return;
@@ -119,9 +122,7 @@
 	};
 
 	async function sendMessageToSemantic(inputMessage: string) {
-		if (!inputMessage.trim()) return;
 		searchActive = false;
-
 		const messageToSend = inputMessage.trim();
 
 		try {
@@ -134,14 +135,16 @@
 			});
 
 			if (!response.ok) {
-				throw new Error('Failed to get response');
+				throw new Error(`Semantic search failed (${response.status})`);
 			}
 
 			const rJson = await response.json();
 
-			return rJson.results;
+			return rJson.results ?? [];
 		} catch (error) {
 			console.error('Error sending message:', error);
+			showLoadError('the semantic search results');
+			throw error;
 		}
 	}
 
@@ -483,16 +486,20 @@
 <div class="col-span-full mt-24 mb-6 flex gap-2">
 	<div class="flex-1 min-w-0">
 		<SearchBar searchType={pageType} bind:isSemanticActive={isSemanticActive} bind:inputKeywords={searchWord}
+				   showSemanticToggle={isLoggedIn}
 				   on:press={() => searchActive = true}
 				   on:SearchQuery={onSearch} on:SemanticSearchQuery={onSemanticSearch} />
 	</div>
-	<!-- below lg: opens the filters modal -->
+	<!-- below lg: opens the filters modal. Disabled during semantic search, where the filters don't apply -->
 	<button type="button"
 			class="lg:hidden flex-none flex items-center gap-1 px-3 rounded-lg border text-sm
-				   {filtersOpen || activeFilterCount > 0
+				   disabled:opacity-50 disabled:cursor-not-allowed
+				   {!isSemanticActive && (filtersOpen || activeFilterCount > 0)
 						? 'border-primary-500 text-primary-600 dark:text-primary-400'
 						: 'border-surface-400 dark:border-surface-700 text-surface-700 dark:text-surface-200'}"
 			aria-haspopup="dialog" aria-expanded={filtersOpen}
+			disabled={isSemanticActive}
+			title={isSemanticActive ? "Filters don't apply to semantic search" : undefined}
 			on:click={() => filtersOpen = true}
 			data-testid="filters-toggle">
 		<Icon icon="mdi:tune-variant" width="18" />
@@ -507,6 +514,7 @@
 				   bind:selectedTags bind:selectedPublisherIDs bind:selectedTypes
 				   bind:searchTags bind:searchPub bind:searchType bind:searchActive
 				   tags={tags.map(x => x.content)} publishers={allPublishersObjects} {sortOptions} contentTypes={allTypes}
+				   showSemanticToggle={isLoggedIn}
 				   on:search={onSearch} on:reset={resetFilters} on:typeSelect={switchToBrowsePage} />
 </div>
 
@@ -533,6 +541,7 @@
 						   bind:selectedTags bind:selectedPublisherIDs bind:selectedTypes
 						   bind:searchTags bind:searchPub bind:searchType bind:searchActive
 						   tags={tags.map(x => x.content)} publishers={allPublishersObjects} {sortOptions} contentTypes={allTypes}
+						   showSemanticToggle={isLoggedIn}
 						   on:search={onSearch} on:reset={resetFilters} on:typeSelect={switchToBrowsePage} />
 		</div>
 	</dialog>
@@ -643,6 +652,13 @@
 			<p style="color: red">Error while loading courses. Reload the page to try again</p>
 		{/await}
 	{:else if isSemanticActive && semanticPromise !== null}
+		<!-- the explanation stays available above the results, folded -->
+		<details class="col-span-full text-sm" data-testid="semantic-search-about">
+			<summary class="w-fit cursor-pointer text-primary-600 dark:text-primary-400">What is semantic search?</summary>
+			<div class="mt-2">
+				<SemanticSearchIntro showTitle={false} />
+			</div>
+		</details>
 		{#await semanticPromise}
 			<div class="flex flex-row gap-2">
 				<p>Loading results...</p>
@@ -683,8 +699,13 @@
 
 		{:catch error}
 			<!--TODO: Change color-->
-			<p style="color: red">Error while loading semantic search results. Reload the page to try again</p>
+			<p style="color: red">Could not load the semantic search results. Please try again.</p>
 		{/await}
+	{:else if isSemanticActive}
+		<!-- semantic search is on but nothing was searched yet: explain it instead of an empty page -->
+		<div class="col-span-full p-4 rounded-lg border border-surface-300 dark:border-surface-700 bg-surface-100 dark:bg-surface-800">
+			<SemanticSearchIntro />
+		</div>
 	{/if}
 
 	{#if isPaginated && totalCount > 0}

@@ -24,6 +24,8 @@
 	export let publishers: { id: string, content: string }[];
 	export let sortOptions: string[];
 	export let contentTypes: string[];
+	// semantic search needs a logged-in user, so guests don't get the toggle
+	export let showSemanticToggle: boolean = true;
 
 	const dispatch = createEventDispatcher<{ search: void, reset: void, typeSelect: void }>();
 
@@ -31,19 +33,22 @@
 	$: searchButtonBackground = searchActive ? 'bg-primary-600 hover:bg-opacity-75' : 'bg-surface-400';
 </script>
 
-<div class="flex">
-	<div>
-		<span>Semantic Search<sup class="text-xs text-gray-500">Beta</sup> </span> <br>
-		<span class="text-surface-500 text-sm"><i>Semantically search over file contents</i></span>
+<!-- the semantic toggle only shows in the sidebar (lg); below lg it is the switch inside the search bar (SearchBar showSemanticToggle) -->
+{#if showSemanticToggle}
+	<div class="hidden lg:flex">
+		<div>
+			<span>Semantic Search<sup class="text-xs text-gray-500">Beta</sup> </span> <br>
+			<span class="text-surface-500 text-sm"><i>Semantically search over file contents</i></span>
+		</div>
+		<SlideToggle
+			bind:checked={isSemanticActive}
+			label="Semantic Search"
+			class="mb-4"
+			name="semantic-search"
+			size="sm"
+		/>
 	</div>
-	<SlideToggle
-		bind:checked={isSemanticActive}
-		label="Semantic Search"
-		class="mb-4"
-		name="semantic-search"
-		size="sm"
-	/>
-</div>
+{/if}
 
 <DropdownSelect title="Type" multiselect={false} options={BROWSABLE_PAGE_TYPES}
 				bind:selected={pageType} on:select={() => dispatch('typeSelect')} disabled={isSemanticActive}/>
