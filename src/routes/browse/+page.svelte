@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { MaterialTypes, Meta, PublicationCard, SearchBar, UserProp } from '$lib';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	// renamed: this page already has a `page` variable (the paginator's page number)
 	import { page as pageStore } from '$app/stores';
 	import type { PageServerData } from './$types';
@@ -86,9 +86,14 @@
 
 	let fetchPromise: Promise<any> | null = null;
 
+	// TODO(CAI-XXX): the backend has no search for people and courses yet, so the search bar and filters are off for them.
+	// Before, their searches went to /api/circuit and did nothing visible. Remove this once that issue is done.
+	$: searchUnavailable = !isSemanticActive && (pageType === PageType.PEOPLE || pageType === PageType.COURSES);
+
 	const onSearch = () => {
 		// below lg the filter panel folds away again, so the results show right under the search bar
 		filtersOpen = false;
+		if (searchUnavailable) return;
 
 		if (isSemanticActive) {
 			onSemanticSearch();
@@ -404,8 +409,24 @@
 	// The server gives undefined for a list it could not load (see +page.server.ts).
 	let loadFailed = { materials: false, circuits: false, people: false, courses: false };
 
-	// Each list is filled on its own, so one failing API doesn't keep the other lists from showing
-	onMount(() => {
+	// Fills the page from the load function's data, as a fresh start: first page, no filters, no search word.
+	// Runs when the page opens and after every navigation that stays on /browse (Type switch, header Browse links, back button).
+	afterNavigate(() => {
+		latestRequest++; // a search or page load still running belongs to the old list; its response is dropped
+		fetchPromise = null; // show the lists from the new `data` ("Loading..." until they arrive)
+		showBottomPaginator = true;
+		isSemanticActive = false;
+		filtersOpen = false;
+		searchWord = '';
+		resetFilters();
+		searchActive = false; // resetFilters enables the Search button; nothing changed yet here
+		amount = data.amount;
+		page = 0;
+		paginationSettings.limit = amount;
+		paginationSettings.page = 0;
+		loadFailed = { materials: false, circuits: false, people: false, courses: false };
+
+		// Each list is filled on its own, so one failing API doesn't keep the other lists from showing
 		data.users.then((usersData) => {
 			if (!usersData) throw new Error('Users could not be loaded');
 			users = usersData.users;
@@ -466,19 +487,11 @@
 	} satisfies PaginationSettings;
 
 	/**
-	 * Will switch to a specific query page based on pageType.
-	 * This option toggles the semantic search off as it is meant to
-	 * only switch to either materials, circuits or people.
-	 *
+	 * Switches to another Type (materials, circuits, people, courses).
+	 * The new URL runs the load again; afterNavigate then shows the new lists from the start.
 	 */
 	const switchToBrowsePage = () => {
-		filtersOpen = false;
 		goto(`/browse/?type=${pageType}`);
-		isSemanticActive = false;
-		amount = 9;
-		paginationSettings.limit = amount;
-		paginationSettings.page = 0;
-		resetFilters();
 	};
 </script>
 
@@ -488,6 +501,7 @@
 	<div class="flex-1 min-w-0">
 		<SearchBar searchType={pageType} bind:isSemanticActive={isSemanticActive} bind:inputKeywords={searchWord}
 				   showSemanticToggle={isLoggedIn}
+				   disabledText={searchUnavailable ? `Search isn't available for ${pageType} yet` : null}
 				   on:press={() => searchActive = true}
 				   on:SearchQuery={onSearch} on:SemanticSearchQuery={onSemanticSearch} />
 	</div>
@@ -642,7 +656,7 @@
 				<p class="col-span-full text-error-600 dark:text-error-400">Could not load courses. Please reload the page to try again.</p>
 			{/if}
 			{#each courses as course (course.id)}
-				<CourseCard course={course} 
+				<CourseCard course={course}
 						  className="col-span-1"
 						  coursePhotoUrl={course.coverPic.data}
 						  numPubs={course.publications.length}></CourseCard>

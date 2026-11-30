@@ -29,6 +29,9 @@
 
 	const dispatch = createEventDispatcher<{ search: void, reset: void, typeSelect: void }>();
 
+	// TODO(CAI-XXX): people and courses can't be searched or filtered yet (no backend support), so only the Type is shown for them
+	$: searchable = pageType !== PageType.PEOPLE && pageType !== PageType.COURSES;
+
 	$: hasActiveFilters = selectedTags.length > 0 || selectedPublisherIDs.length > 0 || selectedTypes.length > 0;
 	$: searchButtonBackground = searchActive ? 'bg-primary-600 hover:bg-opacity-75' : 'bg-surface-400';
 </script>
@@ -52,10 +55,14 @@
 
 <DropdownSelect title="Type" multiselect={false} options={BROWSABLE_PAGE_TYPES}
 				bind:selected={pageType} on:select={() => dispatch('typeSelect')} disabled={isSemanticActive}/>
-<DropdownSelect title="Sort By" multiselect={false} options={sortOptions}
-				bind:selected={sortByText} on:select={() => searchActive = true} disabled={isSemanticActive}/>
+{#if !searchable}
+	<p class="mt-2 text-sm text-surface-600 dark:text-surface-400" data-testid="filters-unavailable">
+		Search and filters aren't available for {pageType} yet.
+	</p>
+{:else}
+	<DropdownSelect title="Sort By" multiselect={false} options={sortOptions}
+					bind:selected={sortByText} on:select={() => searchActive = true} disabled={isSemanticActive}/>
 
-{#if pageType !== PageType.PEOPLE}
 	<DropdownSelect title="Tags" multiselect={true} options={tags}
 					bind:selected={selectedTags} on:select={() => searchActive = true}
 					disabled={isSemanticActive} searchable={true} maxHeight="12rem" bind:searchTerm={searchTags}/>
@@ -64,22 +71,22 @@
 					overwriteDisplays={publishers.map(x => x.content)}
 					bind:selected={selectedPublisherIDs} on:select={() => searchActive = true}
 					disabled={isSemanticActive} searchable={true} maxHeight="12rem" bind:searchTerm={searchPub}/>
-{/if}
 
-{#if pageType === PageType.MATERIALS}
-	<DropdownSelect title="Content" multiselect={true} options={contentTypes}
-					bind:selected={selectedTypes} on:select={() => searchActive = true}
-					disabled={isSemanticActive} bind:searchTerm={searchType}/>
-{/if}
+	{#if pageType === PageType.MATERIALS}
+		<DropdownSelect title="Content" multiselect={true} options={contentTypes}
+						bind:selected={selectedTypes} on:select={() => searchActive = true}
+						disabled={isSemanticActive} bind:searchTerm={searchType}/>
+	{/if}
 
-<button class="w-full rounded-sm py-1.5 px-3 text-surface-100 shadow-lg {searchButtonBackground}"
-		on:click={() => dispatch('search')} disabled="{!searchActive}">
-	Search
-</button>
-{#if hasActiveFilters}
-	<button
-		class="w-full px-2 p-1 text-xs bg-primary-300 rounded-lg text-primary-50 hover:bg-opacity-75"
-		on:click={() => dispatch('reset')}>
-		Reset Filters
+	<button class="w-full rounded-sm py-1.5 px-3 text-surface-100 shadow-lg {searchButtonBackground}"
+			on:click={() => dispatch('search')} disabled="{!searchActive}">
+		Search
 	</button>
+	{#if hasActiveFilters}
+		<button
+			class="w-full px-2 p-1 text-xs bg-primary-300 rounded-lg text-primary-50 hover:bg-opacity-75"
+			on:click={() => dispatch('reset')}>
+			Reset Filters
+		</button>
+	{/if}
 {/if}
