@@ -29,11 +29,13 @@
 		<!--  Hero Heading  -->
 		<!-- phone: text kept close together; md+: the original, roomier spacing -->
 		<section class="flex flex-col gap-2 md:gap-4" aria-label="Hero section">
-			<!-- phone: centered right under the art; md+: above the title, left aligned -->
-			<img alt="Logo of CAIT with text" data-testid="hero-logo" class="w-1/2 mx-auto md:mx-0 mb-1 md:mb-0" src="/images/home/caitText.png">
-			<!-- the page's main heading (there was no h1 on the home page) -->
-			<h1 class="text-lg sm:text-xl lg:text-2xl font-semibold text-surface-900 dark:text-surface-50">
-				Community Archive for Integrated Teaching
+			<!-- md+ only: below md the header already shows this text logo, so it would appear twice -->
+			<img alt="Logo of CAIT with text" data-testid="hero-logo" class="hidden md:block md:w-1/2 max-w-xs" src="/images/home/caitText.png">
+			<!-- the page's main heading; below md it replaces the logo, so it is bigger there.
+			     Each half is an inline-block, so a break can only come between them: one line when it fits,
+			     otherwise "Community Archive" / "for Integrated Teaching" -->
+			<h1 class="text-3xl sm:text-4xl md:text-xl lg:text-2xl font-semibold text-surface-900 dark:text-surface-50">
+				<span class="inline-block">Community Archive</span> <span class="inline-block">for Integrated Teaching</span>
 			</h1>
 			<p class="text-base lg:text-lg xl:pr-10 dark:text-surface-200">
 				Contribute and search for lecture materials, assignments, exam questions and more!

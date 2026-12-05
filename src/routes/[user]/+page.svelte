@@ -4,6 +4,7 @@
     import { type Material, type Publication, PublicationType, type Tag, type User } from '@prisma/client';
 	import type { FetchedFileItem } from '$lib/database';
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
 	import { TabGroup, Tab } from '@skeletonlabs/skeleton';
     import type { ExtendedPublication } from '../api/publication/+server';
 
@@ -16,10 +17,19 @@
         coverPicData: string;
         publisher: User & {profilePicData: string};
     });
-    const getSelectedTab = () => page.url.searchParams.get('tab') === 'drafts' ? 2 : 0;
+    // ?tab=saved and ?tab=drafts open that tab (the header menus link to them); anything else opens Your Publications.
+    // Tab values: 0 = Your Publications, 1 = Saved Publications, 2 = Draft Publications (see the Tabs below).
+    const tabFromUrl = (url: URL) => {
+        const tab = url.searchParams.get('tab');
+        return tab === 'saved' ? 1 : tab === 'drafts' ? 2 : 0;
+    };
 
-    let tabSet: number = getSelectedTab();
-    let currentProfileId = data.user.id;
+    let tabSet: number = tabFromUrl(page.url);
+    // Read again after every navigation: going from one profile URL to another (another user, or your own profile
+    // with another ?tab= from the menu) keeps this page component, so the line above doesn't run again.
+    afterNavigate(({ to }) => {
+        if (to) tabSet = tabFromUrl(to.url);
+    });
 
     let user = data.user;
     let profilePic: FetchedFileItem = data.profilePic;
@@ -33,14 +43,6 @@
     $: saved = data.saved;
     $: posts = data.publications || [] as ExtendedPublication[];
 
-    $: if (data.user.id !== currentProfileId) {
-        currentProfileId = data.user.id;
-        tabSet = getSelectedTab();
-    }
-
-    $: if (page.url.searchParams.get('tab') === 'drafts') {
-        tabSet = 2;
-    }
 
 
     function transformPosts(posts: ExtendedPublication[]): publication[] {
