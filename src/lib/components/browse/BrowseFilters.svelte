@@ -29,7 +29,7 @@
 
 	const dispatch = createEventDispatcher<{ search: void, reset: void, typeSelect: void }>();
 
-	// TODO(CAI-XXX): people and courses can't be searched or filtered yet (no backend support), so only the Type is shown for them
+	// TODO(CAI-268): people and courses can't be searched or filtered yet (no backend support), so only the Type is shown for them
 	$: searchable = pageType !== PageType.PEOPLE && pageType !== PageType.COURSES;
 
 	$: hasActiveFilters = selectedTags.length > 0 || selectedPublisherIDs.length > 0 || selectedTypes.length > 0;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher, onMount } from 'svelte';
+	import { countTagsThatFit } from '$lib/util/tags';
 	import type { PopupSettings } from '@skeletonlabs/skeleton';
 	import LevelIcon from './publication/card/LevelIcon.svelte';
 	import { Tag } from '$lib';
@@ -14,49 +15,26 @@
 	export let className: string = 'col-span-4 lg:col-span-3 3xl:col-span-2';
 	export let coursePhotoUrl: string | null;
 	export let numPubs: number = NaN;
-	let tagWidths: number[] = course.learningObjectives.map(() => 0);
 
 	const defaultCoursePicturePath = '/defaultCoverPic/assignment.jpg';
 	const defaultProfilePicturePath = '/defaultProfilePic/profile.jpg';
 	const randomNumber = Math.floor(Math.random() * 1000);
 	let hoverName = '' + course.courseName + randomNumber;
-	let container: HTMLDivElement;
 
 	// The card shows one maintainer. A course can be left without any when its only maintainer deleted their account.
 	$: maintainer = course.maintainers[0];
 
 	let isHoveredPfp = false;
 	let pfpElement: HTMLDivElement;
-	let containerWidth: number = 0;
-	const updateContainerWidth = () => {
-		if (container) {
-			containerWidth = container.getBoundingClientRect().width;
-			maxTags = calcMaxTags();
-		}
-	};
 	const handlePfpHover = () => (isHoveredPfp = !isHoveredPfp);
-	const calcMaxTags = () => {
-		let res = 0;
-		let currentWidth = 0;
 
-		for (let i = 0; i < tagWidths.length; i++) {
-			let checkLast =
-				i === tagWidths.length - 1 ? tagWidths[i] : tagWidths[i] + 24;
+	// The learning objectives show as many as fit on one line. The tags report their widths and the row its own
+	// size (both through ResizeObservers), and the count follows whenever either changes.
+	let tagWidths: number[] = course.learningObjectives.map(() => 0);
+	let tagRowRect: DOMRectReadOnly | undefined;
+	$: maxTags = tagRowRect ? countTagsThatFit(tagWidths, tagRowRect.width) : course.learningObjectives.length;
 
-			if (!(currentWidth + checkLast <= containerWidth)) {
-				break;
-			}
-
-			currentWidth += tagWidths[i] + 8;
-			res++;
-		}
-		return res;
-	};
 	onMount(() => {
-		containerWidth = container.getBoundingClientRect().width;
-		window.addEventListener('resize', updateContainerWidth);
-
-		maxTags = calcMaxTags();
 		if (pfpElement) {
 			pfpElement.addEventListener('mouseenter', handlePfpHover);
 			pfpElement.addEventListener('mouseleave', handlePfpHover);
@@ -75,7 +53,6 @@
 		}
 	});
 
-	let maxTags = course.learningObjectives.length;
 	const popupHoverTop: PopupSettings = {
 		event: 'hover',
 		target: hoverName,
@@ -130,7 +107,7 @@
 	
 	<div
 		slot="tags"
-		bind:this={container}
+		bind:contentRect={tagRowRect}
 		class="flex w-full mt-2 gap-1 flex-nowrap overflow-visible">
 		<div class="flex gap-1 relative">
 			{#each course.learningObjectives.slice(0, maxTags) as tag, i}

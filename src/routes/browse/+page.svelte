@@ -86,7 +86,7 @@
 
 	let fetchPromise: Promise<any> | null = null;
 
-	// TODO(CAI-XXX): the backend has no search for people and courses yet, so the search bar and filters are off for them.
+	// TODO(CAI-268): the backend has no search for people and courses yet, so the search bar and filters are off for them.
 	// Before, their searches went to /api/circuit and did nothing visible. Remove this once that issue is done.
 	$: searchUnavailable = !isSemanticActive && (pageType === PageType.PEOPLE || pageType === PageType.COURSES);
 
@@ -106,6 +106,9 @@
 	$: isSemanticActive = isSemanticActive;
 
 	let lastPaginationType: PageType = pageType;
+	// The browse type whose list is shown, or kept mounted but hidden while semantic search is on
+	// (pageType is SEMANTIC then; lastPaginationType holds the type that was active before)
+	$: listType = isSemanticActive ? lastPaginationType : pageType;
 
 	$: if (isSemanticActive) {
 		lastPaginationType = pageType
@@ -578,149 +581,157 @@
 			/>
 		</div>
 	{/if}
-	{#if pageType === PageType.MATERIALS}
-		{#await fetchPromise || data.materials}
-			<div class="flex flex-row gap-2">
-				<p>Loading materials...</p>
-				<ProgressRadial font={8} width="w-8" class="shrink-0" />
-			</div>
-		{:then materialsAwaited}
-			{#if loadFailed.materials}
-				<p class="col-span-full text-error-600 dark:text-error-400">Could not load materials. Please reload the page to try again.</p>
-			{/if}
-			{#each materials as material (material.id)}
-<!--				<PublicationCard extensions="{getExtensions(material)}"-->
-				<PublicationCard imgSrc={material.coverPicData}
-								 publication={material.publication}
-								 liked={liked.includes(material.publication.id)}
-								 saved={saved.includes(material.publication.id)}
-								 materialType={material.encapsulatingType}
-								 publisher={material.publisher}
-								 className="col-span-1"
-				/>
-			{/each}
-		{:catch _}
-			<!--TODO: Change color-->
-			<p style="color: red">Error while loading materials. Reload the page to try again</p>
-		{/await}
-	{:else if pageType === PageType.PEOPLE}
-		{#await fetchPromise || data.users}
-			<div class="flex flex-row gap-2">
-				<p>Loading users...</p>
-				<ProgressRadial font={8} width="w-8" class="shrink-0" />
-			</div>
-		{:then _}
-			{#if loadFailed.people}
-				<p class="col-span-full text-error-600 dark:text-error-400">Could not load people. Please reload the page to try again.</p>
-			{/if}
-			{#each users as person (person.id)}
-				<UserProp view="search" posts="{person.posts.length}"
-						  className="col-span-1"
-						  userPhotoUrl={person.profilePicData} role="Maintainer" user={person} />
-			{/each}
-		{:catch _}
-			<!--TODO: Change color-->
-			<p style="color: red">Error while loading users. Reload the page to try again</p>
-		{/await}
-	{:else if pageType === PageType.CIRCUITS}
-		{#await fetchPromise || data.circuits}
-			<div class="flex flex-row gap-2">
-				<p>Loading circuits...</p>
-				<ProgressRadial font={8} width="w-8" class="shrink-0" />
-			</div>
-		{:then _}
-			{#if loadFailed.circuits}
-				<p class="col-span-full text-error-600 dark:text-error-400">Could not load circuits. Please reload the page to try again.</p>
-			{/if}
-			{#each circuits as circuit (circuit.id)}
-				<PublicationCard publication="{circuit.publication}"
-								 imgSrc={circuit.coverPicData}
-								 liked={liked.includes(circuit.publication.id)}
-								 saved={saved.includes(circuit.publication.id)}
-								 publisher={circuit.publisher}
-								 className="col-span-1"
-				/>
-			{/each}
-		{:catch error}
-			<!--TODO: Change color-->
-			<p style="color: red">Error while loading circuits. Reload the page to try again</p>
-		{/await}
-	{:else if pageType === PageType.COURSES}
-		{#await fetchPromise || data.courses}
-			<div class="flex flex-row gap-2">
-				<p>Loading courses...</p>
-				<ProgressRadial font={8} width="w-8" class="shrink-0" />
-			</div>
-		{:then _}
-			{#if loadFailed.courses}
-				<p class="col-span-full text-error-600 dark:text-error-400">Could not load courses. Please reload the page to try again.</p>
-			{/if}
-			{#each courses as course (course.id)}
-				<CourseCard course={course}
-						  className="col-span-1"
-						  coursePhotoUrl={course.coverPic.data}
-						  numPubs={course.publications.length}></CourseCard>
-				
-			{/each}
-		{:catch _}
-			<!--TODO: Change color-->
-			<p style="color: red">Error while loading courses. Reload the page to try again</p>
-		{/await}
-	{:else if isSemanticActive && semanticPromise !== null}
-		<!-- the explanation stays available above the results, folded -->
-		<details class="col-span-full text-sm" data-testid="semantic-search-about">
-			<summary class="w-fit cursor-pointer text-primary-600 dark:text-primary-400">What is semantic search?</summary>
-			<div class="mt-2">
-				<SemanticSearchIntro showTitle={false} />
-			</div>
-		</details>
-		{#await semanticPromise}
-			<div class="flex flex-row gap-2">
-				<p>Loading results...</p>
-				<ProgressRadial font={8} width="w-8" class="shrink-0" />
-			</div>
-		{:then semanticResultsAwaited}
-			{#each semanticResultsAwaited as message}
-				<div
-					class="col-span-full w-full flex flex-col gap-3 p-4 border border-surface-300 dark:border-surface-700 rounded-lg shadow bg-surface-100 dark:bg-surface-800">
-					<div>
-						<p class="text-sm text-surface-800 dark:text-surface-100 font-bold">Name of file:
-							{message.fileTitle}
-						</p>
-						<p class="italic p-4 bg-gray-100 text-surface-600 dark:text-surface-300">
-							"...{message.content}..."
-						</p>
-						<p class="text-xs text-surface-600 dark:text-surface-400 italic">
-							You can find this file in:
-						</p>
-					</div>
-					<div class="flex justify-between">
-						<span>
-							{message.publication.title} by {message.publisher.firstName} {message.publisher.lastName}
-						</span>
-						<a href="/{message.publisher.username}/{message.publication.id}"
-						   class="text-primary-600 dark:text-primary-400 hover:underline">
-							Go to publication
-						</a>
-					</div>
+	<!-- The browse lists stay mounted while semantic search is on, only hidden (display: none), so switching back is
+	     instant: no cards to create again. Otherwise display: contents, so the cards sit directly in this grid. -->
+	<div class={isSemanticActive ? 'hidden' : 'contents'} data-testid="browse-results">
+		{#if listType === PageType.MATERIALS}
+			{#await fetchPromise || data.materials}
+				<div class="flex flex-row gap-2">
+					<p>Loading materials...</p>
+					<ProgressRadial font={8} width="w-8" class="shrink-0" />
 				</div>
+			{:then materialsAwaited}
+				{#if loadFailed.materials}
+					<p class="col-span-full text-error-600 dark:text-error-400">Could not load materials. Please reload the page to try again.</p>
+				{/if}
+				{#each materials as material (material.id)}
+	<!--				<PublicationCard extensions="{getExtensions(material)}"-->
+					<PublicationCard imgSrc={material.coverPicData}
+									 publication={material.publication}
+									 liked={liked.includes(material.publication.id)}
+									 saved={saved.includes(material.publication.id)}
+									 materialType={material.encapsulatingType}
+									 publisher={material.publisher}
+									 className="col-span-1"
+					/>
+				{/each}
+			{:catch _}
+				<!--TODO: Change color-->
+				<p style="color: red">Error while loading materials. Reload the page to try again</p>
+			{/await}
+		{:else if listType === PageType.PEOPLE}
+			{#await fetchPromise || data.users}
+				<div class="flex flex-row gap-2">
+					<p>Loading users...</p>
+					<ProgressRadial font={8} width="w-8" class="shrink-0" />
+				</div>
+			{:then _}
+				{#if loadFailed.people}
+					<p class="col-span-full text-error-600 dark:text-error-400">Could not load people. Please reload the page to try again.</p>
+				{/if}
+				{#each users as person (person.id)}
+					<UserProp view="search" posts="{person.posts.length}"
+							  className="col-span-1"
+							  userPhotoUrl={person.profilePicData} role="Maintainer" user={person} />
+				{/each}
+			{:catch _}
+				<!--TODO: Change color-->
+				<p style="color: red">Error while loading users. Reload the page to try again</p>
+			{/await}
+		{:else if listType === PageType.CIRCUITS}
+			{#await fetchPromise || data.circuits}
+				<div class="flex flex-row gap-2">
+					<p>Loading circuits...</p>
+					<ProgressRadial font={8} width="w-8" class="shrink-0" />
+				</div>
+			{:then _}
+				{#if loadFailed.circuits}
+					<p class="col-span-full text-error-600 dark:text-error-400">Could not load circuits. Please reload the page to try again.</p>
+				{/if}
+				{#each circuits as circuit (circuit.id)}
+					<PublicationCard publication="{circuit.publication}"
+									 imgSrc={circuit.coverPicData}
+									 liked={liked.includes(circuit.publication.id)}
+									 saved={saved.includes(circuit.publication.id)}
+									 publisher={circuit.publisher}
+									 className="col-span-1"
+					/>
+				{/each}
+			{:catch error}
+				<!--TODO: Change color-->
+				<p style="color: red">Error while loading circuits. Reload the page to try again</p>
+			{/await}
+		{:else if listType === PageType.COURSES}
+			{#await fetchPromise || data.courses}
+				<div class="flex flex-row gap-2">
+					<p>Loading courses...</p>
+					<ProgressRadial font={8} width="w-8" class="shrink-0" />
+				</div>
+			{:then _}
+				{#if loadFailed.courses}
+					<p class="col-span-full text-error-600 dark:text-error-400">Could not load courses. Please reload the page to try again.</p>
+				{/if}
+				{#each courses as course (course.id)}
+					<CourseCard course={course}
+							  className="col-span-1"
+							  coursePhotoUrl={course.coverPic.data}
+							  numPubs={course.publications.length}></CourseCard>
+				
+				{/each}
+			{:catch _}
+				<!--TODO: Change color-->
+				<p style="color: red">Error while loading courses. Reload the page to try again</p>
+			{/await}
+		{/if}
+	</div>
 
-			{:else}
-				<p class="col-span-full text-center text-surface-600 dark:text-surface-400">
-					No results found
-				</p>
+	{#if isSemanticActive}
+		{#if semanticPromise !== null}
+			<!-- the explanation stays available above the results, folded -->
+			<details class="col-span-full text-sm" data-testid="semantic-search-about">
+				<summary class="w-fit cursor-pointer text-primary-600 dark:text-primary-400">What is semantic search?</summary>
+				<div class="mt-2">
+					<SemanticSearchIntro showTitle={false} />
+				</div>
+			</details>
+			{#await semanticPromise}
+				<div class="flex flex-row gap-2">
+					<p>Loading results...</p>
+					<ProgressRadial font={8} width="w-8" class="shrink-0" />
+				</div>
+			{:then semanticResultsAwaited}
+				{#each semanticResultsAwaited as message}
+					<div
+						class="col-span-full w-full flex flex-col gap-3 p-4 border border-surface-300 dark:border-surface-700 rounded-lg shadow bg-surface-100 dark:bg-surface-800">
+						<div>
+							<p class="text-sm text-surface-800 dark:text-surface-100 font-bold">Name of file:
+								{message.fileTitle}
+							</p>
+							<p class="italic p-4 bg-gray-100 text-surface-600 dark:text-surface-300">
+								"...{message.content}..."
+							</p>
+							<p class="text-xs text-surface-600 dark:text-surface-400 italic">
+								You can find this file in:
+							</p>
+						</div>
+						<div class="flex justify-between">
+							<span>
+								{message.publication.title} by {message.publisher.firstName} {message.publisher.lastName}
+							</span>
+							<a href="/{message.publisher.username}/{message.publication.id}"
+							   class="text-primary-600 dark:text-primary-400 hover:underline">
+								Go to publication
+							</a>
+						</div>
+					</div>
 
-			{/each}
+				{:else}
+					<p class="col-span-full text-center text-surface-600 dark:text-surface-400">
+						No results found
+					</p>
 
-		{:catch error}
-			<!--TODO: Change color-->
-			<p style="color: red">Could not load the semantic search results. Please try again.</p>
-		{/await}
-	{:else if isSemanticActive}
-		<!-- semantic search is on but nothing was searched yet: explain it instead of an empty page -->
-		<div class="col-span-full p-4 rounded-lg border border-surface-300 dark:border-surface-700 bg-surface-100 dark:bg-surface-800">
-			<SemanticSearchIntro />
-		</div>
+				{/each}
+
+			{:catch error}
+				<!--TODO: Change color-->
+				<p style="color: red">Could not load the semantic search results. Please try again.</p>
+			{/await}
+		{:else}
+			<!-- semantic search is on but nothing was searched yet: explain it instead of an empty page -->
+			<div class="col-span-full p-4 rounded-lg border border-surface-300 dark:border-surface-700 bg-surface-100 dark:bg-surface-800">
+				<SemanticSearchIntro />
+			</div>
+		{/if}
 	{/if}
 
 	{#if isPaginated && totalCount > 0}
