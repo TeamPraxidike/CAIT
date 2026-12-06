@@ -9,7 +9,7 @@ test('landing page loads and shows hero text', async ({ page }) => {
 
 test('landing page has See Publications button linking to browse', async ({ page }) => {
 	await page.goto('/');
-	const btn = page.getByRole('button', { name: 'See Publications' });
+	const btn = page.getByRole('link', { name: 'See Publications' });
 	await expect(btn).toBeVisible();
 	await btn.click();
 	await expect(page).toHaveURL(/\/browse/);

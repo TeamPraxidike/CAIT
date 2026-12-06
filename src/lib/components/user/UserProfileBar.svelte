@@ -91,135 +91,82 @@
     const defaultProfilePicturePath = "/defaultProfilePic/profile.jpg"
 </script>
 
-<div class="col-span-4 flex flex-col items-center gap-2 text-surface-800 rounded-b-lg pb-4 border border-surface-300 border-t-0 self-start
-            sm:col-span-4 sm:flex-row sm:px-8 sm:flex-wrap
-            md:col-span-8 md:py-8
-            lg:col-span-12 lg:px-4
-            xl:col-span-3
-            dark:bg-surface-800 dark:text-surface-50 dark:border-none">
-    <!--{#if userPhotoUrl !== ''}-->
-    <!--    <img src={userPhotoUrl} alt="User Profile" class="w-32 h-32 md:w-40 my-4 md:h-40 rounded-full object-cover" />-->
-    <!--{:else}-->
-    <!--    <div class="w-20 h-20 md:w-40 md:h-40 rounded-full bg-surface-500 placeholder-circle" />-->
-    <!--{/if}-->
-    <img src={userPhotoUrl ? userPhotoUrl : defaultProfilePicturePath } alt="Profile picture of ${user.username}"
-         class="w-32 h-32 md:w-40 my-4 md:h-40 rounded-full object-cover"/>
-    <div class="flex px-2 justify-center gap-x-4 gap-y-2 flex-wrap items-center
-                sm:flex-col sm:items-start
-                md:w-7/12 md:justify-start
-                xl:w-full">
-        <h2 class="text-lg md:text-xl">{user.firstName} {user.lastName}</h2>
+<!-- One card for every screen size: on top of the page below lg, a sidebar from lg.
+     Its grid columns are set here; the page content next to it is set in [user]/+page.svelte. -->
+<section class="col-span-full lg:col-span-4 xl:col-span-3 self-start mt-4
+                flex flex-col items-center gap-4 p-6 rounded-lg border border-surface-300 bg-surface-50
+                text-surface-800 dark:bg-surface-800 dark:text-surface-50 dark:border-surface-700"
+         aria-label="Profile" data-testid="profile-card">
+    <img src={userPhotoUrl ? userPhotoUrl : defaultProfilePicturePath} alt="{user.firstName} {user.lastName}"
+         class="w-28 h-28 md:w-32 md:h-32 rounded-full object-cover flex-none" />
 
-        <div class="hidden md:flex items-start flex-col gap-4 text-surface-700 dark:text-surface-200 ">
-            {#if user.email}
-                <p class="lg:text-sm 2xl:text-base">Email: {user.email}</p>
-            {/if}
-            {#if memberSince}
-                <p class="lg:text-sm 2xl:text-base text-surface-500 dark:text-surface-400">Member since {formatMemberSince(memberSince)}</p>
-            {/if}
-            <hr class="w-11/12">
-
-            {#if user.aboutMe !== ''}
-                <p class="text-surface-700 text-sm dark:text-surface-400">
-                    {user.aboutMe}
-                </p>
-            {/if}
-            <div class="flex gap-2">
-                {#if numPosts !== 0}
-                    <button class="variant-soft-primary hidden md:block p-2 rounded-lg"
-                    on:click={() => tabset = 0}>{numPosts} {numPosts > 1 ? "Publications" : "Publication"}</button>
-                {/if}
-                {#if currentlyAuth() && numDrafts !== 0}
-                    <button class="variant-soft-primary hidden md:block p-2 rounded-lg"
-                    on:click={() => tabset=2}>{numDrafts} {numDrafts > 1 ? "Drafts" : "Draft"}</button>
-                {/if}
-            </div>
-
-            <div class="flex gap-2 flex-wrap">
-                {#if currentlyAuth()}
-                    <div class="flex gap-2">
-                        <a type="button" href="/{user.username}/edit"  class="btn bg-surface-800 text-surface-50 rounded-lg
-                           dark:bg-surface-700">Edit Profile</a>
-                        <a type="button" href="/{user.username}/settings" class="btn bg-surface-800 text-surface-50 rounded-lg
-                           dark:bg-surface-700">Settings</a>
-                    </div>
-                {/if}
-				{#if canDeleteUser()}
-					<button type="button" class="btn bg-error-500 text-white rounded-lg" on:click={confirmUserDeletion}>
-						{currentlyAuth() ? 'Delete Account' : 'Delete User'}
-					</button>
-				{/if}
-            </div>
-            <div class="flex gap-2 flex-wrap">
-                
-
-				    <ContactUser target_user={user}  style="btn bg-surface-800 text-surface-50 rounded-lg
-                           dark:bg-surface-700"/>
-            </div>
-            <hr class="w-11/12">
-
-<!--            <div class="flex gap-2 flex-wrap">-->
-<!--                {#if currentlyAuth()}-->
-<!--                    {#each courses as course}-->
-<!--                    <div class="px-4 py-2 rounded-full border border-gray-300 text-sm font-medium-->
-<!--					   hover:bg-gray-100 hover:text-black transition">-->
-<!--                        {course}-->
-<!--                    </div>-->
-<!--                        {/each}-->
-<!--                    <button class="px-4 py-2 rounded-full border border-gray-300 text-sm font-medium-->
-<!--					   hover:bg-gray-100 hover:text-black transition" on:click={openModal}>-->
-<!--                        Add Course-->
-<!--                    </button>-->
-<!--                {/if}-->
-<!--            </div>-->
-        </div>
-    </div>
-    <hr class="w-full my-2 md:w-0">
-
-    <!--  VISIBLE ON PHONES   -->
-    <div class="px-4 w-full dark:text-surface-200 flex flex-col items-stretch gap-4
-                md:hidden">
+    <!-- min-w-0 + break-words: long names and words wrap instead of running out of the card -->
+    <div class="w-full min-w-0 flex flex-col items-center gap-1 text-center">
+        <h2 class="w-full text-xl font-semibold break-words">{user.firstName} {user.lastName}</h2>
+        <p class="text-sm text-surface-500 dark:text-surface-400">
+            {#if memberSince}Member since {formatMemberSince(memberSince)} · {/if}Reputation {user.reputation}
+        </p>
         {#if user.email}
-            <p>Email: {user.email}</p>
+            <!-- an email has no spaces to wrap at, so it may break anywhere -->
+            <p class="w-full text-sm break-all text-surface-700 dark:text-surface-200">{user.email}</p>
         {/if}
-        {#if memberSince}
-            <p class="text-sm text-surface-500 dark:text-surface-400">Member since {formatMemberSince(memberSince)}</p>
-        {/if}
-        <p class="text-surface-700 dark:text-surface-400">
+    </div>
+
+    {#if user.aboutMe !== ''}
+        <p class="w-full min-w-0 text-sm text-center break-words whitespace-pre-line text-surface-700 dark:text-surface-200">
             {user.aboutMe}
         </p>
+    {/if}
+
+    <!-- counts; on your own profile they switch to the matching tab -->
+    <div class="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-surface-600 dark:text-surface-300">
         {#if currentlyAuth()}
-            <div class="flex gap-4">
-                <a type="button" href="./edit" class="btn bg-surface-800 text-surface-50 rounded-lg
-                               dark:bg-surface-700">Edit Profile</a>
-                <a type="button" href="./settings" class="btn bg-surface-800 text-surface-50 rounded-lg
-                               dark:bg-surface-700">Settings</a>
-            </div>
+            <button type="button" class="hover:underline" on:click={() => (tabset = 0)}>
+                {numPosts} {numPosts === 1 ? 'publication' : 'publications'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" class="hover:underline" on:click={() => (tabset = 2)}>
+                {numDrafts} {numDrafts === 1 ? 'draft' : 'drafts'}
+            </button>
+        {:else}
+            <span>{numPosts} {numPosts === 1 ? 'publication' : 'publications'}</span>
         {/if}
-		{#if canDeleteUser()}
-			<button type="button" class="btn bg-error-500 text-white rounded-lg" on:click={confirmUserDeletion}>
-				{currentlyAuth() ? 'Delete Account' : 'Delete User'}
-			</button>
-		{/if}
     </div>
 
-	{#if canManageRoles}
-		<div class="flex w-full items-end gap-2 px-4">
-			<label class="label flex-1" for="user-role">
-				<span>Role</span>
-				<select id="user-role" class="select" bind:value={selectedRole}>
-					{#each availableRoles as role}
-						<option value={role}>{role.toLowerCase()}</option>
-					{/each}
-				</select>
-			</label>
-			<button type="button" class="btn variant-filled-primary" disabled={roleUpdatePending || selectedRole === user.role} on:click={updateRole}>
-				{roleUpdatePending ? 'Saving…' : 'Save role'}
-			</button>
-		</div>
-	{/if}
+    <!-- main actions: side by side when there is room, stacked otherwise -->
+    {#if currentlyAuth()}
+        <div class="w-full flex flex-wrap gap-2">
+            <a href="/{user.username}/edit" class="btn flex-1 whitespace-nowrap rounded-lg variant-filled-primary">Edit profile</a>
+            <a href="/{user.username}/settings" class="btn flex-1 whitespace-nowrap rounded-lg variant-ghost-surface">Settings</a>
+        </div>
+    {:else}
+        <ContactUser target_user={user} style="btn w-full rounded-lg variant-filled-primary" />
+    {/if}
 
-    <div class="flex gap-2">
-
-    </div>
-</div>
+    <!-- moderation tools, kept apart from the normal actions. Deleting your own account is under Settings -->
+    {#if canManageRoles || (canDeleteUser() && !currentlyAuth())}
+        <div class="w-full flex flex-col gap-3 pt-4 border-t border-surface-300 dark:border-surface-600">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-surface-500 dark:text-surface-400">Moderation</h3>
+            {#if canManageRoles}
+                <div class="flex flex-wrap items-end gap-2">
+                    <label class="label flex-1 min-w-0" for="user-role">
+                        <span class="text-sm">Role</span>
+                        <select id="user-role" class="select" bind:value={selectedRole}>
+                            {#each availableRoles as role}
+                                <option value={role}>{role.toLowerCase()}</option>
+                            {/each}
+                        </select>
+                    </label>
+                    <button type="button" class="btn variant-filled-primary" disabled={roleUpdatePending || selectedRole === user.role} on:click={updateRole}>
+                        {roleUpdatePending ? 'Saving…' : 'Save role'}
+                    </button>
+                </div>
+            {/if}
+            {#if canDeleteUser() && !currentlyAuth()}
+                <button type="button" class="btn w-full rounded-lg variant-ghost-error" on:click={confirmUserDeletion}>
+                    Delete user
+                </button>
+            {/if}
+        </div>
+    {/if}
+</section>

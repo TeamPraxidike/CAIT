@@ -6,6 +6,7 @@
 	import Icon from '@iconify/svelte';
 	import { fly } from 'svelte/transition';
 	import { createEventDispatcher, onMount } from 'svelte';
+	import { countTagsThatFit } from '$lib/util/tags';
 	import { type Material, type Publication, PublicationType, type User } from '@prisma/client';
 	import type { PopupSettings } from '@skeletonlabs/skeleton';
 	import { page } from '$app/state';
@@ -75,55 +76,22 @@
     }
 
 	let hoverDiv: HTMLDivElement;
-	let container: HTMLDivElement;
-	let containerWidth: number = 0;
 	let isHovered = false;
-	let maxTags = tags.length;
-	let tagWidths: number[] = tags.map(() => 0);
-
 
 	const handleHover = () => isHovered = !isHovered;
 
-
-	const updateContainerWidth = () => {
-		if (container) {
-			containerWidth = container.getBoundingClientRect().width;
-			maxTags = calcMaxTags();
-		}
-	};
-
-	/**
-	 * Calculates the maximum amounts of tags allowed for the width of the card so that it doesn't overflow with tags
-	 * @returns set max amount of tags: number
-	 */
-	const calcMaxTags = () => {
-		let res = 0;
-		let currentWidth = 0;
-
-		for (let i = 0; i < tagWidths.length; i++) {
-			let checkLast = i === tagWidths.length - 1 ? tagWidths[i] : tagWidths[i] + 24;
-
-
-			if (!(currentWidth + checkLast <= containerWidth)) {
-				break;
-			}
-
-			currentWidth += (tagWidths[i]) + 8;
-			res++;
-
-		}
-		return res;
-	};
+	// The tag row shows as many tags as fit on one line, the rest go behind "+N".
+	// The tags report their widths and the row its own size (both through ResizeObservers), and the count follows
+	// whenever either changes: first all tags render, then their widths arrive and the ones that don't fit are hidden.
+	let tagWidths: number[] = tags.map(() => 0);
+	let tagRowRect: DOMRectReadOnly | undefined;
+	$: maxTags = tagRowRect ? countTagsThatFit(tagWidths, tagRowRect.width) : tags.length;
 
 
 	let isHoveredPfp = false;
 	let pfpElement: HTMLDivElement;
 	const handlePfpHover = () => isHoveredPfp = !isHoveredPfp;
 	onMount(() => {
-		containerWidth = container.getBoundingClientRect().width;
-		window.addEventListener('resize', updateContainerWidth);
-
-        maxTags = calcMaxTags();
 		if (hoverDiv && pfpElement) {
 			if (publication.type === PublicationType.Material){
 				hoverDiv.addEventListener('mouseenter', handleHover);
@@ -241,7 +209,7 @@
 
 	<p slot="meta" class="w-full line-clamp-2 text-xs text-surface-600 dark:text-surface-600">{lastUpdated}</p>
 
-	<div slot="tags" bind:this={container} class="flex w-full mt-2 gap-1 flex-nowrap overflow-visible">
+	<div slot="tags" bind:contentRect={tagRowRect} class="flex w-full mt-2 gap-1 flex-nowrap overflow-visible">
 		<div class="flex gap-1 relative">
 			{#each tags.slice(0, maxTags) as tag, i}
 				<Tag bind:width={tagWidths[i]} tagText={tag} removable="{false}"/>
@@ -252,8 +220,9 @@
 					<button on:click={viewTags} class="text-sm text-primary-500 hover:underline">+{tags.length - maxTags}</button>
 					{#if isClickedTags}
 						<div class="absolute rounded-lg p-2 ml-6 mt-[-24px] flex flex-col gap-1 z-[9999] bg-surface-50 dark:bg-surface-800" transition:fly={{ x:8 , duration: 400 }}>
-							{#each tags.slice(maxTags, tags.length) as tag, i}
-								<Tag bind:width={tagWidths[i]} tagText={tag} removable="{false}"/>
+							<!-- not measured: these are in the popup, outside the tag row -->
+							{#each tags.slice(maxTags, tags.length) as tag}
+								<Tag tagText={tag} removable="{false}"/>
 							{/each}
 						</div>
 					{/if}

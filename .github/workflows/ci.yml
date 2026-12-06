@@ -43,7 +43,7 @@ jobs:
   # ===========================================================================
   unit-integration:
     name: Unit & Integration Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: write
@@ -191,7 +191,7 @@ jobs:
 
   e2e:
     name: End-to-End tests with playwright
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       pull-requests: write

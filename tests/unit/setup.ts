@@ -15,3 +15,11 @@ Object.defineProperty(window, 'matchMedia', {
 		dispatchEvent: vi.fn(),
 	})),
 });
+
+// jsdom has no layout engine and no ResizeObserver; components that watch their size (e.g. Comment's watchClamp) need a stand-in
+class ResizeObserverStub {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+}
+globalThis.ResizeObserver ??= ResizeObserverStub;

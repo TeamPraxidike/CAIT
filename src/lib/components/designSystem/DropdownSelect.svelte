@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { slide } from "svelte/transition"
 	import { createEventDispatcher } from 'svelte';
-	import {semanticSearchActive} from "$lib/stores/semanticSearchActive.ts";
 
 	export let title: string = "";
 	export let options:string[] = [];
@@ -14,18 +13,22 @@
 	export let maxHeight: string = '12rem';
 
 	let open = false;
-	let lastOpen: boolean = false;
 
 	export let searchTerm: string = '';
 
-	// keep those separate (no else if)
-	// otherwise both will rerun because open is on the RHS
-	$: if ($semanticSearchActive === true) {
-		lastOpen = open;
-		open = false;
-	}
-	$: if ($semanticSearchActive === false){
-		open = lastOpen;
+	// Closes the list while the dropdown is disabled, and reopens it afterwards if it was open.
+	// The work is in a function on purpose: `$:` only tracks variables written directly in the statement,
+	// so this reruns when `disabled` changes and not when the list is opened or closed.
+	let reopenWhenEnabled = false;
+	$: onDisabledChange(disabled);
+	function onDisabledChange(isDisabled: boolean) {
+		if (isDisabled) {
+			reopenWhenEnabled = open;
+			open = false;
+		} else if (reopenWhenEnabled) {
+			open = true;
+			reopenWhenEnabled = false;
+		}
 	}
 
 	$: opened = options.map(option => {
