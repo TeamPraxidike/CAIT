@@ -94,7 +94,7 @@ test('INT-04: visitor posts a comment; persists after reload', async ({ page }) 
     const text = `e2e-int-comment-${Date.now()}`;
 
     await page.getByPlaceholder('Start a discussion...').fill(text);
-    // the "Comment" submit button only appears once the textarea is focused
+    // the "Comment" submit button is enabled only when there is text in the textarea
     await page.getByRole('button', { name: 'Comment' }).click();
     await expect(page.getByText(text)).toBeVisible();
 

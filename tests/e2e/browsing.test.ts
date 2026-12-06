@@ -44,13 +44,14 @@ test('BRW-04: switching Type to courses shows seed courses', async ({ page }) =>
     for (const title of SEED_COURSES) {
         await expect(page.getByText(title)).toBeVisible();
     }
-    await expect(page.getByLabel('Select Amount')).toBeVisible();
+    // only materials and circuits are paginated; courses show everything at once
+    await expect(page.getByLabel('Select Amount')).toBeHidden();
 });
 
 test('BRW-05: keyword search narrows materials to the match', async ({ page }) => {
     await openBrowseMaterials(page);
-    // semantic search must be OFF by default - keyword search depends on it
-    await expect(page.getByRole('switch')).not.toBeChecked();
+    // semantic search needs a login, so a guest has no toggle and keyword search is the only mode
+    await expect(page.getByRole('switch')).toHaveCount(0);
     const search = page.getByPlaceholder('Browse materials');
     const searchBtn = page.getByRole('button', {
         name: 'Search publications with the selected query',

@@ -5,6 +5,7 @@ import {
 } from '$lib/database';
 import {
 	editUser,
+	type userEditData,
 	getLikedPublications,
 	isPublicationLiked,
 	likePublication,
@@ -143,6 +144,69 @@ describe('Editing users', () => {
 		expect(editedUser).toHaveProperty('email', newUserInfo.email);
 
 		expect(editedUser).toHaveProperty('username', `${newUserInfo.firstName}${newUserInfo.lastName}`);
+	});
+
+	describe('usernames', () => {
+		// a last name no other test uses, so no one else shares the name
+		const uniqueLastName = () => `Doe${randomUUID().slice(0, 8)}`;
+		// the user's current data, with only the given fields changed
+		const editData = (user: User, changes: Partial<userEditData> = {}): userEditData => ({
+			id: user.id,
+			firstName: user.firstName,
+			lastName: user.lastName,
+			email: user.email,
+			aboutMe: user.aboutMe,
+			...changes,
+		});
+
+		it('keeps the username when the name does not change', async () => {
+			const user = await createUniqueUser('Ann', uniqueLastName());
+
+			const edited = await editUser(editData(user, { aboutMe: 'Only my description changed' }));
+
+			expect(edited.username).toBe(user.username);
+		});
+
+		it('replaces the uuid placeholder from sign-up', async () => {
+			const lastName = uniqueLastName();
+			const user = await createUniqueUser('Ann', lastName);
+			// what the sign-up trigger leaves behind: names set, username still the default uuid
+			await prisma.user.update({ where: { id: user.id }, data: { username: randomUUID() } });
+
+			const edited = await editUser(editData(user));
+
+			expect(edited.username).toBe(`Ann${lastName}`);
+		});
+
+		it('does not count the user themself when numbering', async () => {
+			const lastName = uniqueLastName();
+			await createUniqueUser('Ann', lastName);
+			const second = await createUniqueUser('Ann', lastName);
+			expect(second.username).toBe(`Ann${lastName}_2`);
+
+			const edited = await editUser(editData(second, { aboutMe: 'Still the second Ann' }));
+
+			expect(edited.username).toBe(`Ann${lastName}_2`);
+		});
+
+		it('removes spaces from the generated username', async () => {
+			const lastName = uniqueLastName();
+			const user = await createUniqueUser('Ann', lastName);
+
+			const edited = await editUser(editData(user, { firstName: 'Ann Marie' }));
+
+			expect(edited.firstName).toBe('Ann Marie');
+			expect(edited.username).toBe(`AnnMarie${lastName}`);
+		});
+
+		it('ignores spaces around the names', async () => {
+			const user = await createUniqueUser('Ann', uniqueLastName());
+
+			const edited = await editUser(editData(user, { firstName: ' Ann ' }));
+
+			expect(edited.firstName).toBe('Ann');
+			expect(edited.username).toBe(user.username);
+		});
 	});
 });
 

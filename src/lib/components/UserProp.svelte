@@ -73,14 +73,15 @@
 		<div style="height:fit-content"
 			class=" md:col-span-1 overflow-hidden card dark:bg-surface-700 p-2 card-hover
 					bg-surface-50 hover:cursor-pointer rounded-lg w-full flex-col flex">
-			<a href='/{user.username}' type="button" class="flex gap-2 items-center space-y-1 w-full flex-none">
+			<a href='/{user.username}' type="button" class="flex gap-2 items-center w-full flex-none">
 				{#if userPhotoUrl !== null}
-					<img src={userPhotoUrl} alt="User Profile" class="w-10 h-10 rounded-full" />
+					<img src={userPhotoUrl} alt="User Profile" class="w-10 h-10 rounded-full flex-none" />
 				{:else}
-					<img src={defaultProfilePicturePath} alt="User Profile" class="w-10 h-10 rounded-full" />
+					<img src={defaultProfilePicturePath} alt="User Profile" class="w-10 h-10 rounded-full flex-none" />
 				{/if}
-				<div class="max-w-full items-center flex-none">
-					<span class="dark:text-surface-50 text-surface-900 max-w-full truncate flex-none">{user.firstName.slice(0,1) + ". " + user.lastName}</span>
+				<div class="min-w-0 flex-1">
+					<span class="block truncate dark:text-surface-50 text-surface-900"
+						  title={user.firstName + ' ' + user.lastName}>{user.firstName.slice(0,1) + ". " + user.lastName}</span>
 					<hr class="dark:bg-surface-50 bg-surface-300" />
 					<div class="text-sm md:text-md ">{role}</div>
 				</div>

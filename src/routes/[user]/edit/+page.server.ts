@@ -1,6 +1,6 @@
 import type { UserForm } from '$lib/database';
 import type {Actions, PageServerLoad} from './$types';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
 	const { user } = await parent();
@@ -25,17 +25,7 @@ export const actions = {
 		const email = formData.get('email')?.toString() || '';
 
 		if (!id || !firstName || !lastName)
-			return {
-				status: 400,
-				message:
-					'Missing required fields:' + ' ' + !id
-						? 'id'
-						: '' + !firstName
-							? 'firstName'
-							: '' + !lastName
-								? 'lastName'
-								: '',
-			};
+			return fail(400, { status: 400, message: 'First name and last name are required' });
 
 		const profilePicFile = formData.get('profilePicSet');
 		let profilePic = null;
@@ -63,11 +53,13 @@ export const actions = {
 			method: 'PUT',
 			body: JSON.stringify(user),
 		});
+		if (!res.ok) {
+			return fail(res.status, { status: res.status, message: 'Could not update the profile' });
+		}
 		const newUser = await res.json();
 
-		// throw redirect(303, `/${newUser.username}`);
-		// return { status: res.status, id: newUser.id, username: newUser.username};
-		throw redirect(303, `/${newUser.username}`);
+		// the username is sent back because a name change also changes it (see editUser)
+		return { success: true, username: newUser.username as string };
 	},
 
 } satisfies Actions;

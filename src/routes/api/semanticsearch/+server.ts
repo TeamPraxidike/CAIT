@@ -1,36 +1,30 @@
 import { verifyAuth } from '$lib/database/auth';
-import { getFileChunks, performCosineSimilarityWithHNSWIndex } from '$lib/database/file';
-import { calculateCosineSimilarity, model } from '$lib/similarityIndex.mjs';
+import { performCosineSimilarityWithHNSWIndex } from '$lib/database/file';
+import { model } from '$lib/similarityIndex.mjs';
 import { getMaterialForFile } from '$lib/database/material';
 import { coverPicFetcher, profilePicFetcher } from '$lib/database/file';
-import { preprocessText, preprocessTextLight } from '$lib/FileSimilarityUtils/textProcessor.mjs';
+import { preprocessTextLight } from '$lib/FileSimilarityUtils/textProcessor.mjs';
+
+export type SemanticSearchResult = {
+	similarity: number;
+	content: string;
+	filePath: string;
+	fileTitle: string;
+	publication: { id: number, title: string };
+	publisher: { username: string, firstName: string, lastName: string };
+};
 
 export async function POST({ request , locals}) {
-	// Authentication step
-	// return 401 if user not authenticated
-	// Add 400 Bad Request check
-
 	const authError = await verifyAuth(locals);
 	if (authError) return authError;
 
 	const body = await request.json();
-
-	// if ((await locals.safeGetSession()).user!.id !== body.userId) {
-	// 	return new Response(
-	// 		JSON.stringify({
-	// 			error: 'Bad Request - User IDs not matching',
-	// 		}),
-	// 		{ status: 401 },
-	// 	);
-	// }
 
 	const queryTextRaw = body.message;
 
 	const queryText = preprocessTextLight(queryTextRaw);
 
 	try {
-
-		// const fileChunks = await getFileChunks();
 
 		const embeddedText = await model.computeEmbeddingSingleText(queryText);
 
@@ -39,6 +33,7 @@ export async function POST({ request , locals}) {
 		const topResultsWithMaterials = await Promise.all(
 			topResults.map(async (r) => {
 				const fileWithMaterial = await getMaterialForFile(r.filePath);
+				if (!fileWithMaterial?.material) return null;
 				const material = fileWithMaterial.material;
 
 				return {
@@ -61,7 +56,9 @@ export async function POST({ request , locals}) {
 			})
 		);
 
-		return new Response(JSON.stringify({ results: topResultsWithMaterials }), {
+		const results: SemanticSearchResult[] = topResultsWithMaterials.filter((r) => r !== null);
+
+		return new Response(JSON.stringify({ results }), {
 			status: 200,
 		});
 	} catch (error) {
@@ -71,30 +68,4 @@ export async function POST({ request , locals}) {
 		});
 	}
 }
-
-// async function calculateCosineSimilarityTEMP(vector1: number[], vector2: number[]) {
-// 	if (vector1.length !== vector2.length) {
-// 		throw new Error("Vectors must be of the same length");
-// 	}
-//
-// 	let dotProduct = 0;
-// 	let magnitude1 = 0;
-// 	let magnitude2 = 0;
-//
-// 	for (let i = 0; i < vector1.length; i++) {
-// 		dotProduct += vector1[i] * vector2[i];
-// 		magnitude1 += vector1[i] * vector1[i];
-// 		magnitude2 += vector2[i] * vector2[i];
-// 	}
-//
-// 	magnitude1 = Math.sqrt(magnitude1);
-// 	magnitude2 = Math.sqrt(magnitude2);
-//
-// 	if (dotProduct === 0) return 0;
-// 	if (magnitude1 === 0 || magnitude2 === 0) {
-// 		return 0; // Avoid division by zero
-// 	}
-//
-// 	return (dotProduct / (magnitude1 * magnitude2));
-// }
 

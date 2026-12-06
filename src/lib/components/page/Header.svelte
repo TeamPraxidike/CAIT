@@ -1,7 +1,10 @@
 <script lang="ts">
-    import {Grid, UserMenu} from '$lib';
+    import { UserMenu } from '$lib';
     import { popup, type PopupSettings } from '@skeletonlabs/skeleton';
-    import { page } from "$app/stores";
+    import { page, navigating } from '$app/stores';
+    import { afterNavigate } from '$app/navigation';
+    import { browser } from '$app/environment';
+    import { onDestroy, onMount } from 'svelte';
     import Icon from '@iconify/svelte';
     import { slide } from 'svelte/transition';
     import { quartOut } from 'svelte/easing';
@@ -18,14 +21,26 @@
     }
     const navOptions : NavOption[] = [
         { text: 'Home', link: '/' },
+        // same order as the Type dropdown on the browse page (BROWSABLE_PAGE_TYPES)
         { text: 'Browse', link: '/browse?type=materials', dropDown: [
             {text: 'Materials', link: '/browse?type=materials'},
+            {text: 'Circuits', link: '/browse?type=circuits'},
             {text: "People", link: '/browse?type=people'},
-            {text: "Courses", link: '/browse?type=courses'},
-            {text: 'Circuits', link: '/browse?type=circuits'}
+            {text: "Courses", link: '/browse?type=courses'}
         ]},
         { text: 'About', link: '/about' },
     ]
+
+    const requestFeatureUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSfB_sNXSN1K-pun8c_wJDsEvVWxl9XShATj04fVpAyXiJT-9A/viewform';
+    const buttonClass = 'btn whitespace-nowrap rounded-lg py-1 lg:py-1.5 px-2 lg:px-3 text-surface-50 hover:opacity-60 transition duration-400';
+    // nav links: a line grows under the text on hover/focus (the link's parent needs the `group` class)
+    const navUnderlineClass = 'bg-left-bottom bg-gradient-to-r from-primary-400 to-primary-400 bg-[length:0%_2px] bg-no-repeat transition-all duration-300 ease-in group-hover:bg-[length:100%_2px] group-focus-within:bg-[length:100%_2px]';
+    // From md the hat logo and "Home" are one link (left of the nav), so the nav lists everything else
+    const desktopNavOptions = navOptions.filter((opt) => opt.link !== '/');
+
+    // phone menu: page links (bigger text for the main ones) and the full-width buttons at the bottom
+    const menuLinkClass = 'flex justify-between items-center p-3 rounded-lg text-surface-800 dark:text-surface-50 hover:bg-surface-200 dark:hover:bg-surface-700';
+    const menuButtonClass = 'btn flex-1 justify-center whitespace-nowrap rounded-lg py-2.5 text-base text-surface-50 hover:opacity-60 transition';
 
     const popupHover: PopupSettings = {
         event: 'click',
@@ -33,24 +48,40 @@
         placement: 'bottom'
     };
 
-    let dropDown: boolean = false;
+    // The phone menu (below md): the hamburger opens it over the page, right under the header
+    let menuOpen = false;
+    const toggleMenu = () => menuOpen = !menuOpen;
 
-    const toggleDropDown = () => dropDown = !dropDown
+    // Closes after every navigation: the menu's own links, the user menu's links, the back button.
+    // A link whose "Data will be lost" confirm is cancelled doesn't navigate, so the menu stays open then.
+    afterNavigate(() => {
+        menuOpen = false;
+    });
 
+    const closeOnEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') menuOpen = false;
+    };
+
+    // From md the menu isn't used (the header shows everything), so it closes when the screen gets that wide
     onMount(() => {
-        const handleResize = () => {
-            if (window.innerWidth >= 768) {
-                dropDown = false;
-            }
+        const mdQuery = window.matchMedia('(min-width: 768px)');
+        const closeFromMd = (event: MediaQueryListEvent) => {
+            if (event.matches) menuOpen = false;
         };
+        mdQuery.addEventListener('change', closeFromMd);
+        return () => mdQuery.removeEventListener('change', closeFromMd);
+    });
 
-        handleResize();
+    // While the menu is open the page behind it doesn't scroll
+    $: if (browser) {
+        document.body.classList.toggle('overflow-hidden', menuOpen);
+    }
 
-        window.addEventListener('resize', handleResize);
-
-        return () => {
-            window.removeEventListener('resize', handleResize);
-        };
+    // (onDestroy also runs during server rendering, where there is no document)
+    onDestroy(() => {
+        if (browser) {
+            document.body.classList.remove('overflow-hidden');
+        }
     });
 
     const confirmPublishReset = (event: MouseEvent) => {
@@ -64,22 +95,8 @@
 
         }
     }
-    const handleSignOut = () => {
-        const url = $page.url.pathname;
-        if(url.includes('edit')){
-            const confirmation = confirm('Data will be lost. Are you sure you want to proceed?');
-            if (confirmation) {
-                supabase.auth.signOut()
-            }
-        } else {
-            supabase.auth.signOut()
-        }
-    }
 
     const defaultProfilePicturePath = "/defaultProfilePic/profile.jpg"
-
-    import { navigating } from '$app/stores'
-    import { onMount } from 'svelte';
 
     let progress = 0;
     let progressBarVisible = false;
@@ -137,49 +154,56 @@
     }
 </script>
 
-<header  class="sticky top-0 z-[2000] w-full">
+<svelte:window on:keydown={closeOnEscape} />
+
+<header class="sticky top-0 z-[2000] w-full">
     <div class="w-full shadow-lg dark:bg-surface-900 bg-surface-50 border-b border-surface-300 dark:border-surface-50 md:border-none">
         <!--   Progress Bar     -->
         <!-- apparently there is a component for this in Skeleton... TODO? (https://v2.skeleton.dev/components/progress-bars) -->
-        <div class="progress-bar-container z-100">
+        <div class="progress-bar-container">
             <div class="progress-bar-meter" style="width: {progress}%; background-color: {progressBarColor};"></div>
         </div>
 
-        <Grid>
-            <a href="/" class = "col-start-1" on:click={confirmPublishReset}>
-                <enhanced:img class="h-16 w-16" src="/static/images/favicons/favicon-128.png" alt="CAIT Logo"/>
+        <!-- One row: logo (fixed size), nav (takes the free space), actions (fixed size); below md: logo and hamburger -->
+        <!-- the row's gaps match the nav's, so "Home" (part of the logo link) is as far from Browse as Browse from About -->
+        <div class="flex items-center gap-4 md:gap-6 lg:gap-12 h-14 md:h-16 mx-4 md:mx-8 lg:mx-16 xl:mx-32 2xl:mx-56">
+            <!-- below md the CAIT text logo, from md the hat logo with "Home" next to it, as one link.
+                 Fixed heights and max-w-none: the width follows from the image, so it is never squeezed
+                 (Tailwind gives every img max-width: 100%) -->
+            <a href="/" class="group flex-none flex items-center gap-2 text-surface-800 dark:text-surface-50" on:click={confirmPublishReset}>
+                <enhanced:img class="md:hidden h-8 w-auto max-w-none" src="/static/images/home/caitText.png" alt="CAIT Logo"/>
+                <!-- empty alt: from md the link's name is "Home" -->
+                <enhanced:img class="hidden md:block h-16 w-16 max-w-none" src="/static/images/favicons/favicon-128.png" alt=""/>
+                <span class="hidden md:inline {navUnderlineClass}">Home</span>
             </a>
-            
 
-            <div class="hidden col-start-2 col-span-7 items-center gap-6 md:flex lg:gap-12">
-                {#each navOptions as opt}
+            <nav class="hidden md:flex flex-1 min-w-0 items-center gap-6 lg:gap-12" aria-label="Main">
+                {#each desktopNavOptions as opt}
                     <div class="relative group">
                         <a
-                            href={opt.link}
-                            on:click={confirmPublishReset}
-                            class="flex items-center text-surface-800 transition dark:text-surface-50"
+                                href={opt.link}
+                                on:click={confirmPublishReset}
+                                class="flex items-center text-surface-800 transition dark:text-surface-50"
                         >
-                            <span
-                                class="bg-left-bottom bg-gradient-to-r from-primary-400 to-primary-400 bg-[length:0%_2px] bg-no-repeat transition-all duration-300 ease-in group-hover:bg-[length:100%_2px] group-focus-within:bg-[length:100%_2px]"
-                            >
+                            <span class={navUnderlineClass}>
                                 {opt.text}
                             </span>
                         </a>
 
                         {#if opt.dropDown?.length}
                             <div
-                                class="absolute left-0 top-full z-20 hidden pt-3 group-hover:block group-focus-within:block"
+                                    class="absolute left-0 top-full z-20 hidden pt-3 group-hover:block group-focus-within:block"
                             >
                                 <div class="relative min-w-[220px] rounded-xl border border-surface-200 bg-surface-50 shadow-lg">
                                     <div
-                                        class="absolute left-6 top-0 h-3 w-3 -translate-y-1/2 rotate-45 border-l border-t border-surface-200 bg-surface-50"
+                                            class="absolute left-6 top-0 h-3 w-3 -translate-y-1/2 rotate-45 border-l border-t border-surface-200 bg-surface-50"
                                     ></div>
 
                                     <div class="p-2">
                                         {#each opt.dropDown as item}
                                             <a
-                                                href={item.link}
-                                                class="block whitespace-nowrap rounded-lg px-4 py-3 text-sm text-surface-700 transition hover:bg-surface-200 hover:text-surface-900"
+                                                    href={item.link}
+                                                    class="block whitespace-nowrap rounded-lg px-4 py-3 text-sm text-surface-700 transition hover:bg-surface-200 hover:text-surface-900"
                                             >
                                                 {item.text}
                                             </a>
@@ -190,44 +214,29 @@
                         {/if}
                     </div>
                 {/each}
-            </div>
-            
+            </nav>
 
-            <div class="z-60 hidden md:flex col-start-11 col-span-2 md:gap-2 xl:gap-4 items-center justify-self-end">
+            <div class="hidden md:flex flex-none items-center gap-2 xl:gap-4">
                 {#if loggedUser}
-                    <a on:click={confirmPublishReset} href="/publish" class="hidden md:block btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-primary-600 text-surface-50 hover:opacity-60 transition duration-400">
+                    <a on:click={confirmPublishReset} href="/publish" class="{buttonClass} bg-primary-600">
                         Publish
                     </a>
                 {:else}
-                    <a href="/signin" class="hidden md:block btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-primary-600 text-surface-50 hover:opacity-60 transition duration-400">
+                    <a href="/signin" class="{buttonClass} bg-primary-600">
                         Sign In
                     </a>
                 {/if}
                 <div class="border-l border-surface-300 h-8"/>
-                <div class="">
-<!--                    <LightSwitch />-->
-					<a href="https://docs.google.com/forms/d/e/1FAIpQLSfB_sNXSN1K-pun8c_wJDsEvVWxl9XShATj04fVpAyXiJT-9A/viewform"
-					   class="hidden md:block btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-secondary-500 text-surface-50 hover:opacity-60 transition duration-400 ">
-						Request Feature
-					</a>
-                </div>
+                <a href={requestFeatureUrl} class="{buttonClass} bg-secondary-500">
+                    Request Feature
+                </a>
 
                 {#if loggedUser}
                     <div class="border-l border-surface-300 h-8"/>
                     <div data-testid="profile-picture" use:popup={popupHover} class="cursor-pointer w-8 [&>*]:pointer-events-none">
-                        {#if loggedUser}
-                            <!--????????-->
-                            <!--{#if loggedUser.profilePicData.startsWith("http")}-->
-                            <!--    <img class="h-8 w-8 rounded-full object-cover" src={loggedUser.profilePicData} alt={$page.data.session.user.id}/>-->
-                            <!--{:else}-->
-                            <!--    <img class="h-8 w-8 rounded-full object-cover" src={loggedUser.profilePicData ? `data:image;base64,${loggedUser.profilePicData}` : defaultProfilePicturePath} alt={loggedUser.firstName}/>-->
-                            <!--{/if}-->
-                            <img class="h-8 w-8 rounded-full object-cover" src={loggedUser.profilePicData
-                        ? loggedUser.profilePicData
-                        : defaultProfilePicturePath} alt={loggedUser.firstName}/>
-                        {:else}
-                            <div class="w-8 h-8 placeholder-circle" />
-                        {/if}
+                        <img class="h-8 w-8 rounded-full object-cover" src={loggedUser.profilePicData
+                            ? loggedUser.profilePicData
+                            : defaultProfilePicturePath} alt={loggedUser.firstName}/>
                     </div>
                     <div data-popup="popupHover">
                         <!-- INNER DIV IS NEEDED TO AVOID STYLING CONFLICTS WITH THE data-popup  -->
@@ -235,65 +244,70 @@
                     </div>
                 {/if}
             </div>
-        </Grid>
+
+            <button type="button"
+                    class="md:hidden ml-auto flex-none p-1 rounded-lg text-surface-700 dark:text-surface-50"
+                    aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                    aria-expanded={menuOpen} aria-controls="mobile-menu"
+                    on:click={toggleMenu} data-testid="mobile-menu-toggle">
+                <Icon icon={menuOpen ? 'mdi:close' : 'solar:hamburger-menu-outline'} width="32" height="32"/>
+            </button>
+        </div>
     </div>
 
-    <button  class="col-end-5 self-center justify-self-end w-12 h-8 md:hidden" on:click={toggleDropDown}>
-        <Icon icon="solar:hamburger-menu-outline" className="text-surface-600 dark:text-surface-50" width="48" height="32"/>
-    </button>
-
-    {#if dropDown}
-        <div
-			class="md:hidden col-span-4 w-full flex flex-col items-stretch"
-			data-testid="mobile-menu"
-			transition:slide={{ delay: 0, duration: 400, easing: quartOut, axis: 'y' }}
-		>
+    {#if menuOpen}
+        <!-- Below md. It sits inside the sticky header, so top-full is always right under the header, also when the
+             page is scrolled. Height: the screen minus the header (100% is the header's height here); longer content
+             scrolls inside the menu. -->
+        <nav id="mobile-menu" data-testid="mobile-menu" aria-label="Menu"
+             class="md:hidden absolute top-full inset-x-0 h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain
+                    flex flex-col gap-1 px-4 py-3 bg-surface-50 dark:bg-surface-900
+                    border-t border-surface-300 dark:border-surface-700"
+             transition:slide={{ duration: 300, easing: quartOut }}>
             {#each navOptions as opt}
-                <a class="md:underline text-surface-800" href={opt.link} on:click={toggleDropDown} on:click={confirmPublishReset}>
-                    <div class="p-4 rounded-lg flex justify-between  items-center dark:text-surface-50">
-                        {opt.text}
-                        <Icon icon="oui:arrow-right" className="text-sm text-surface-600"/>
-
-                    </div>
+                <a href={opt.link} class="{menuLinkClass} text-lg" on:click={confirmPublishReset}>
+                    {opt.text}
+                    {#if !opt.dropDown}
+                        <Icon icon="oui:arrow-right" class="text-surface-500"/>
+                    {/if}
                 </a>
-                <hr class="bg-surface-600 border-0 dark:bg-surface-300 my-2">
+                {#if opt.dropDown}
+                    <!-- touch screens have no hover, so the Browse types are listed right away -->
+                    <div class="ml-4 pl-2 flex flex-col border-l border-surface-300 dark:border-surface-700">
+                        {#each opt.dropDown as item}
+                            <a href={item.link} class="{menuLinkClass} text-base" on:click={confirmPublishReset}>
+                                {item.text}
+                                <Icon icon="oui:arrow-right" class="text-surface-500"/>
+                            </a>
+                        {/each}
+                    </div>
+                {/if}
             {/each}
 
+            <hr class="my-2 border-surface-300 dark:border-surface-700">
 
-            {#if $page.data.session?.user}
-                <!-- INNER DIV IS NEEDED TO AVOID STYLING CONFLICTS WITH THE data-popup  -->
+            {#if loggedUser}
                 <UserMenu supabase={supabase} loggedUser={loggedUser} device="mobile" />
+                <hr class="my-2 border-surface-300 dark:border-surface-700">
             {/if}
 
-            <div class="flex justify-between p-2 items-center">
-
-                <div class="flex items-center gap-2">
-                    {#if $page.data.session?.user}
-                        <a on:click={confirmPublishReset} href="/publish" class="btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-primary-600 text-surface-50 hover:opacity-60 transition duration-400">
-                            Publish
-                        </a>
-                    {/if}
-                    <div class="xl:col-start-12">
-<!--                        <LightSwitch />-->
-						<a href="https://docs.google.com/forms/d/e/1FAIpQLSfB_sNXSN1K-pun8c_wJDsEvVWxl9XShATj04fVpAyXiJT-9A/viewform"
-						   class="btn rounded-lg md:py-1 lg:py-1.5 md:px-2 lg:px-3 bg-secondary-500 text-surface-50 hover:opacity-60 transition duration-400">
-							Request Feature
-						</a>
-                    </div>
-                </div>
-
-
-                {#if $page.data.session?.user}
-                    <div class="flex gap-2 items-center">
-                        <button on:click={handleSignOut} class="anchor col-start-2">Log out</button>
-                    </div>
+            <!-- the buttons share the row (flex-1); on phones Publish is hidden and Request Feature takes the full width -->
+            <div class="flex gap-2">
+                {#if loggedUser}
+                    <!-- hidden on phones (below sm): publishing needs a larger screen -->
+                    <a on:click={confirmPublishReset} href="/publish" class="hidden sm:flex {menuButtonClass} bg-primary-600">
+                        Publish
+                    </a>
                 {:else}
-                    <a href="/signin" class="btn rounded-lg variant-ghost-primary">
+                    <a href="/signin" class="{menuButtonClass} bg-primary-600">
                         Sign In
                     </a>
                 {/if}
+                <a href={requestFeatureUrl} class="{menuButtonClass} bg-secondary-500">
+                    Request Feature
+                </a>
             </div>
-        </div>
+        </nav>
     {/if}
 </header>
 

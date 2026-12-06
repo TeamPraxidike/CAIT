@@ -4,6 +4,7 @@
     import { type Material, type Publication, PublicationType, type Tag, type User } from '@prisma/client';
 	import type { FetchedFileItem } from '$lib/database';
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
 	import { TabGroup, Tab } from '@skeletonlabs/skeleton';
     import type { ExtendedPublication } from '../api/publication/+server';
 
@@ -16,10 +17,19 @@
         coverPicData: string;
         publisher: User & {profilePicData: string};
     });
-    const getSelectedTab = () => page.url.searchParams.get('tab') === 'drafts' ? 2 : 0;
+    // ?tab=saved and ?tab=drafts open that tab (the header menus link to them); anything else opens Your Publications.
+    // Tab values: 0 = Your Publications, 1 = Saved Publications, 2 = Draft Publications (see the Tabs below).
+    const tabFromUrl = (url: URL) => {
+        const tab = url.searchParams.get('tab');
+        return tab === 'saved' ? 1 : tab === 'drafts' ? 2 : 0;
+    };
 
-    let tabSet: number = getSelectedTab();
-    let currentProfileId = data.user.id;
+    let tabSet: number = tabFromUrl(page.url);
+    // Read again after every navigation: going from one profile URL to another (another user, or your own profile
+    // with another ?tab= from the menu) keeps this page component, so the line above doesn't run again.
+    afterNavigate(({ to }) => {
+        if (to) tabSet = tabFromUrl(to.url);
+    });
 
     let user = data.user;
     let profilePic: FetchedFileItem = data.profilePic;
@@ -33,14 +43,6 @@
     $: saved = data.saved;
     $: posts = data.publications || [] as ExtendedPublication[];
 
-    $: if (data.user.id !== currentProfileId) {
-        currentProfileId = data.user.id;
-        tabSet = getSelectedTab();
-    }
-
-    $: if (page.url.searchParams.get('tab') === 'drafts') {
-        tabSet = 2;
-    }
 
 
     function transformPosts(posts: ExtendedPublication[]): publication[] {
@@ -68,24 +70,28 @@
 
 
 
-<div class="col-span-8">
+<!-- below lg full width under the profile card; from lg next to it (the card takes 4 of 12, xl: 3 of 12) -->
+<div class="col-span-full lg:col-span-8 xl:col-span-9 min-w-0">
     {#if page.data.session?.user.id === user.id}
         <TabGroup justify="justify-center" class="col-span-8 lg:col-span-full">
             <Tab bind:group={tabSet} name="tab1" value={1}>
-                <p>Saved Publications</p>
+                <span class="md:hidden">Saved</span>
+                <span class="hidden md:inline">Saved Publications</span>
             </Tab>
             <Tab bind:group={tabSet} name="tab2" value={0}>
-                <p>Your Publications</p>
+                <span class="md:hidden">Your</span>
+                <span class="hidden md:inline">Your Publications</span>
             </Tab>
             <Tab bind:group={tabSet} name="tab3" value={2}>
-                <p>Draft Publications</p>
+                <span class="md:hidden">Draft</span>
+                <span class="hidden md:inline">Draft Publications</span>
             </Tab>
             <svelte:fragment slot="panel">
                 {#if tabSet === 0}
                     {#if posts.length === 0}
                         <p class="col-span-2 text-center">So empty... There are no publications here </p>
                     {:else}
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {#each cardPosts as publication, i}
                                 <div class="col-span-1">
                                     <PublicationCard imgSrc={publication.coverPicData}
@@ -99,7 +105,7 @@
                         </div>
                     {/if}
                 {:else if tabSet === 1}
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {#if saved.length !== 0}
                             {#each saved as publication}
                                 <div class="col-span-1">
@@ -115,7 +121,7 @@
                     {#if posts.length === 0}
                         <p class="col-span-2 text-center">You don't have any draft publications</p>
                     {:else}
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {#each cardDrafts as publication, i}
                                 <div class="col-span-1">
                                     <PublicationCard imgSrc={publication.coverPicData}
@@ -138,7 +144,7 @@
             {#if posts.length === 0}
                 <p class="col-span-full text-center">So empty... There are no publications here</p>
             {:else}
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each cardPosts as publication}
 						<div class="col-span-1">
 							<PublicationCard imgSrc={publication.coverPicData}

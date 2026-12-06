@@ -24,7 +24,7 @@
     let created: string
     let edited = ""
     let isExpanded = false;
-    let lineClamp = isReply ? "line-clamp-2":"line-clamp-3"
+    let isClamped = false;
 
     //let content: HTMLParagraphElement
     let commentDiv: HTMLDivElement
@@ -32,7 +32,19 @@
     let editing = false;
     let newText = '';
 
-    $:lineClamp = isExpanded ? "line-clamp-none" : isReply ? "line-clamp-2":"line-clamp-3"
+    $:lineClamp = isExpanded ? "line-clamp-none" : "line-clamp-2"
+
+    // "Show More" only appears when the two-line clamp actually hides text.
+    // Checked again on every resize, since a narrower screen can push the text past two lines.
+    function watchClamp(node: HTMLElement) {
+        const check = () => {
+            if (!isExpanded) isClamped = node.scrollHeight > node.clientHeight + 1;
+        };
+        const observer = new ResizeObserver(check);
+        observer.observe(node);
+        return { destroy: () => observer.disconnect() };
+    }
+
     $:created = getDateDifference(interaction.createdAt, new Date())
 
     const dispatch = createEventDispatcher()
@@ -200,23 +212,26 @@
 
 
     <div bind:this={commentDiv}
-     class="{isReply ? 'col-start-2 ': 'col-start-1'} col-span-full  rounded-lg flex gap-2 p-1 ">
+     class="{isReply ? 'ml-6 md:ml-16 bg-surface-50 dark:bg-surface-800/80 rounded-lg p-2 border-l-4 border-primary-200 dark:border-primary-700' : 'p-1 rounded-lg'} flex gap-2">
 <!--        <img class="w-10 h-10 md:w-14 md:h-14 rounded-full border" src={'data:image;base64,' + photoUrl} alt="CAIT Logo" />-->
-        <img class="w-10 h-10 md:w-14 md:h-14 rounded-full border"
+        <img class="w-10 h-10 md:w-14 md:h-14 rounded-full border flex-none"
              src={photoUrl ? photoUrl : defaultProfilePicturePath}
-             alt="Profile Picture of ${commenter.username}" />
-        <div class="flex flex-col w-full">
+             alt="Profile picture of {userName}" />
+        <div class="flex flex-col flex-1 min-w-0">
 
-        <div class="flex gap-3 items-center max-w-full">
-            <span class="text-surface-800 dark:text-surface-50 font-bold text-l">{userName}</span>
-            <span class="text-surface-400 text-sm">{created}</span>
-
-
-            <button class="[&>*]:pointer-events-none hover:shadow-lg rounded-lg hover:bg-surface-300 dark:hover:bg-surface-800"
+        <!-- name and menu on one line, menu pinned to the right -->
+        <div class="flex items-center gap-2">
+            <span class="min-w-0 truncate text-surface-800 dark:text-surface-50 font-bold" title={userName}>{userName}</span>
+            {#if isReply}
+                <!-- small reply indicator on mobile to distinguish replies from top-level comments -->
+                <span class="flex-none md:hidden text-xs px-2 py-0.5 rounded bg-surface-200 dark:bg-surface-700 text-surface-600">Reply</span>
+            {/if}
+            <button class="flex-none ml-auto [&>*]:pointer-events-none hover:shadow-lg rounded-lg hover:bg-surface-300 dark:hover:bg-surface-800"
                     use:popup={popupMenu}>
                 <Icon icon="mdi:dots-vertical" height="24" class="text-surface-900"/>
             </button>
         </div>
+        <span class="text-surface-400 text-sm">{created}</span>
 
         <div class="mb-2 w-full">
             {#if editing}
@@ -231,11 +246,13 @@
                 </div>
             {:else }
                 <p
-                  id="commentText"
+                  id="commentText" use:watchClamp
                   class="text-surface-800 text-opacity-95 dark:text-opacity-95 dark:text-surface-50 {lineClamp} mt-2 text-md w-full break-words">{text}</p>
+                {#if isClamped || isExpanded}
                     <button on:click={expandAction} class="hover:underline text-surface-500 text-xs">
                         {isExpanded ? 'Show Less' : 'Show More'}
                     </button>
+                {/if}
             {/if}
         </div>
 
@@ -269,7 +286,7 @@
                 class="btn rounded-lg hover:bg-surface-300 dark:hover:bg-surface-700">
             Copy
         </button>
-        <!--		only visible when user is the one who published, don't know how would work yey, just a setup-->
+        <!--		only visible when user is the one who published -->
         {#if browsingUser === user}
             <button id="editButton" on:click={startEditing}
                     class=" btn hover:bg-surface-300 dark:hover:bg-surface-700 rounded-lg">

@@ -10,13 +10,13 @@
 		UserProp,
 		ShareButton
 	} from '$lib';
-    import {fly} from 'svelte/transition';
+    import {fly, scale} from 'svelte/transition';
     import {TabGroup, Tab} from '@skeletonlabs/skeleton';
 
     import {onMount} from 'svelte';
     import JSZip from 'jszip';
     import Icon from '@iconify/svelte';
-    import type {PublicationView} from './+layout.server';
+    import type {PublicationView, UserPfp} from './+layout.server';
     import {
         getModalStore,
         getToastStore,
@@ -39,9 +39,11 @@
     import { SvelteFlowProvider } from '@xyflow/svelte';
     import type { NodeInfo } from '$lib/components/circuits/methods/CircuitTypes';
 	import type {FetchedFileArray, FetchedFileItem} from '$lib/database';
-	import CircuitContributorList from '$lib/components/publication/preview/CircuitContributorList.svelte';
+	import ContributorsPreview from '$lib/components/publication/preview/ContributorsPreview.svelte';
+	import type { Contributor } from '$lib/components/publication/preview/ContributorsModal.svelte';
 	import MaterialDetails from '$lib/components/publication/preview/MaterialDetails.svelte';
 	import DraftShareButton from '$lib/components/publication/DraftShareButton.svelte';
+	import MaintainersPreview from '$lib/components/publication/preview/MaintainersPreview.svelte';
 
 	const toastStore = getToastStore();
 	const modalStore = getModalStore();
@@ -369,6 +371,29 @@
 
 	$: deleteIcon = isHoveredDelete ? 'mdi:trash-can' : 'mdi:trash-can-outline';
 	$: editIcon = isHoveredEdit ? 'mdi:pencil' : 'mdi:pencil-outline';
+
+	// Phones get the publication actions behind a menu button, since the icons are too small to tap reliably
+	let actionsMenu: HTMLDivElement;
+	let actionsMenuOpen = false;
+
+	function closeActionsMenuOnOutsideClick(event: MouseEvent) {
+		if (actionsMenuOpen && actionsMenu && !actionsMenu.contains(event.target as Node)) {
+			actionsMenuOpen = false;
+		}
+	}
+
+	function closeActionsMenuOnEscape(event: KeyboardEvent) {
+		if (event.key === 'Escape') actionsMenuOpen = false;
+	}
+
+	const focusOnOpen = (node: HTMLElement) => node.focus();
+
+	// Up to this many maintainers are shown as cards; with more, a preview box opens a popup with all of them
+	const MAINTAINER_CARDS_LIMIT = 2;
+	// the layout load adds profilePicData to every maintainer, but the Prisma part of the type hides it from filter()
+	$: otherMaintainers = (pubView.publication.maintainers as UserPfp[]).filter(
+		(maintainer) => maintainer.id !== pubView.publication.publisher.id,
+	);
 	$: canManagePublication =
 		pubView.publication.publisherId === page.data.session?.user.id ||
 		(Array.isArray(pubView.publication.maintainers) &&
@@ -401,74 +426,148 @@
 		}
 	});
 
-	type CircuitContributor = {
-		publisherId: string;
-		username: string;
-		profilePicData?: string | null;
-	};
-
+	// One entry per publisher of the circuit's nodes. A Map keyed by user id drops the
+	// duplicates when someone made several of the nodes, and keeps the order of first appearance.
 	$: circuitContributors = isMaterial
 		? []
-		: pubView.publication.circuit.nodes.map((node): CircuitContributor => ({
-			publisherId: node.publication.publisherId,
-			username: node.publication.publisher.username,
-			profilePicData: node.publication.publisher.profilePicData,
-		}));
+		: Array.from(
+			new Map(
+				pubView.publication.circuit.nodes.map((node): [string, Contributor] => {
+					const publisher = node.publication.publisher;
+					return [publisher.id, {
+						id: publisher.id,
+						username: publisher.username,
+						name: `${publisher.firstName} ${publisher.lastName}`,
+						profilePicData: publisher.profilePicData,
+					}];
+				})
+			).values()
+		);
 </script>
 
 <Meta title={pubView.publication.title} description="CAIT" type="site" />
 
-<div class="flex flex-col col-span-full">
-	<div class="flex flex-row justify-start items-center mt-20">
+<svelte:window on:click={closeActionsMenuOnOutsideClick} on:keydown={closeActionsMenuOnEscape} />
 
-		<h2 class="text-lg md:text-xl lg:text-2xl xl:text-4xl font-semibold break-words pr-2 self-center">{pubView.publication.title}</h2>
-		{#if data.pubView.publication.isDraft}
-			<div class="bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block self-center mr-6">
-				<p class="text-sm font-semibold">Draft</p>
-			</div>
-		{/if}
+<div class="flex flex-col col-span-full overflow-x-hidden mt-20">
+	<!-- Cover above the title on phones (below sm), to the right of it from sm, in the right column from lg up -->
+	<div class="flex flex-col sm:flex-row sm:items-start sm:gap-6">
+		<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full sm:w-2/5 sm:flex-none sm:order-last aspect-video object-cover border rounded select-none lg:hidden mb-4 sm:mb-0" draggable="false" />
+		<div class="flex flex-col flex-1 min-w-0">
+			<div class="flex flex-row justify-start items-start">
 
-		{#if canManagePublication}
-			<div class="space-x-1">
-				<button bind:this={hoverEdit}
-						data-testid="edit-publication"
-						on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
-						type="button" class="btn self-center p-0 m-0">
-					<Icon icon={editIcon} width="24" class="text-surface-700" />
-				</button>
-				<button on:click={promptForDeletion} type="button" class="btn p-0 m-0"
-						data-testid="delete-publication"
-						bind:this={hoverDelete}>
-					<Icon icon={deleteIcon} width="24" class="text-error-400" />
-				</button>
-			</div>
-		{/if}
-	</div>
-	<div class="flex gap-4 items-center">
-		<div class="flex gap-2">
-			<p class="text-sm text-surface-500">{created}</p>
-
-			{#if isMaterial}
-				{#if pubView.publication.materials.files.length === 1}
-					<Icon
-						icon={IconMapExtension.get(pubView.publication.materials.files.map((f => getFileExtension(f.title)))[0]) || 'vscode-icons:file-type-text'}
-						class="text-xl text-surface-500" />
-				{:else}
-					<Icon icon="clarity:file-group-solid" class="text-xl text-primary-500" />
+				<h2 class="min-w-0 text-lg sm:text-2xl xl:text-4xl font-semibold break-words pr-2">{pubView.publication.title}</h2>
+				{#if data.pubView.publication.isDraft}
+					<div class="flex-none bg-warning-100 text-warning-700 rounded-full px-3 py-1 inline-block mr-6">
+						<p class="text-sm font-semibold">Draft</p>
+					</div>
 				{/if}
-			{:else }
-				<Icon icon="mdi:graph" class="text-xl text-primary-500" />
+
+				{#if canManagePublication}
+					<!-- Phones (below sm): actions behind a menu button. Editing is not offered on phones. -->
+					<div class="relative flex-none ml-auto sm:hidden" bind:this={actionsMenu}>
+						<button type="button"
+								class="btn-icon w-11 h-11 hover:bg-surface-200 dark:hover:bg-surface-700"
+								aria-label="Publication actions"
+								aria-haspopup="menu"
+								aria-expanded={actionsMenuOpen}
+								data-testid="publication-actions-menu"
+								on:click={() => actionsMenuOpen = !actionsMenuOpen}>
+							<Icon icon="mdi:dots-vertical" width="24" class="text-surface-700 dark:text-surface-200" />
+						</button>
+
+						{#if actionsMenuOpen}
+							<div role="menu"
+								 class="absolute right-0 top-full mt-1 z-10 w-56 p-1 rounded-lg shadow-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-600 origin-top-right"
+								 transition:scale={{ duration: 150, start: 0.9 }}>
+								<button type="button" role="menuitem"
+										use:focusOnOpen
+										data-testid="delete-publication-mobile"
+										class="w-full flex items-center gap-3 px-3 py-3 rounded-md text-error-500 hover:bg-error-500/10 focus:bg-error-500/10 focus:outline-none"
+										on:click={() => { actionsMenuOpen = false; promptForDeletion(); }}>
+									<Icon icon="mdi:trash-can-outline" width="20" />
+									Delete publication
+								</button>
+								<p class="px-3 pt-1 pb-2 text-xs text-surface-500">Editing is available on larger screens.</p>
+							</div>
+						{/if}
+					</div>
+
+					<!-- sm and up: edit and delete buttons, with bigger tap areas below lg -->
+					<div class="hidden sm:flex flex-none items-center gap-2 lg:gap-1">
+						<button bind:this={hoverEdit}
+								data-testid="edit-publication"
+								on:click={() => goto(`/${pubView.publication.publisher.username}/${pubView.publication.id}/edit/${isMaterial ? 'material' : 'circuit'}`)}
+								type="button" class="btn self-center m-0 p-2 lg:p-0">
+							<Icon icon={editIcon} width="24" class="w-7 h-7 lg:w-6 lg:h-6 text-surface-700" />
+						</button>
+						<button on:click={promptForDeletion} type="button" class="btn m-0 p-2 lg:p-0"
+								data-testid="delete-publication"
+								bind:this={hoverDelete}>
+							<Icon icon={deleteIcon} width="24" class="w-7 h-7 lg:w-6 lg:h-6 text-error-400" />
+						</button>
+					</div>
+				{/if}
+			</div>
+
+			<div class="flex flex-wrap gap-4 items-center">
+				<div class="flex gap-2">
+					<p class="text-sm text-surface-500">{created}</p>
+
+					{#if isMaterial}
+						{#if pubView.publication.materials.files.length === 1}
+							<Icon
+								icon={IconMapExtension.get(pubView.publication.materials.files.map((f => getFileExtension(f.title)))[0]) || 'vscode-icons:file-type-text'}
+								class="text-xl text-surface-500" />
+						{:else}
+							<Icon icon="clarity:file-group-solid" class="text-xl text-primary-500" />
+						{/if}
+					{:else }
+						<Icon icon="mdi:graph" class="text-xl text-primary-500" />
+					{/if}
+				</div>
+
+				<div class="flex flex-wrap gap-2 my-2">
+					{#each tags as tag}
+						<Tag tagText={tag} removable={false} onView={true} on:FilterTag={tagFilter} />
+					{/each}
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Mobile and tablet: course and publisher/maintainers below the title (shown in the right column from lg up) -->
+	<div class="lg:hidden flex flex-col gap-3 my-4">
+		{#if pubView.publication.course !== null}
+			<div class="text-surface-700 text-sm">
+				<span>Part of the</span>
+				<a href={`/courses/${pubView.publication.course.courseName}`} class="font-semibold text-primary-600 hover:underline">{pubView.publication.course.courseName}</a>
+				<span>course</span>
+			</div>
+		{/if}
+
+		<div class="grid grid-cols-2 gap-2">
+			<UserProp role="Publisher"
+					  userPhotoUrl={pubView.publication.publisher.profilePicData}
+					  view="material"
+					  bind:user={pubView.publication.publisher}
+					  subject={pubView.publication}/>
+
+			{#if otherMaintainers.length <= MAINTAINER_CARDS_LIMIT}
+				{#each otherMaintainers as maintainer (maintainer.id)}
+					<UserProp role="Maintainer" userPhotoUrl={maintainer.profilePicData}
+							  view="material" user={maintainer} subject={pubView.publication} />
+				{/each}
+			{:else}
+				<MaintainersPreview maintainers={otherMaintainers} subject={pubView.publication} testId="maintainers-preview-compact" />
 			{/if}
 		</div>
 
-		<div class="flex flex-wrap gap-2 my-2">
-			{#each tags as tag}
-				<Tag tagText={tag} removable={false} onView={true} on:FilterTag={tagFilter} />
-			{/each}
-		</div>
+		{#if circuitContributors.length > 0}
+			<ContributorsPreview contributors={circuitContributors} testId="contributors-preview-compact" />
+		{/if}
 	</div>
 </div>
-
 <div class="col-span-full grid grid-cols-1 gap-8 lg:grid-cols-4 lg:gap-12 items-start w-full">
 
 	<!--  LEFT BIG COLUMN  -->
@@ -504,11 +603,10 @@
 				{/if}
 			</section>
 		</div>
-
-		<p class="text-surface-700 dark:text-surface-400 w-full max-w-full break-words">
-			<span class="font-bold text-surface-800">Description:</span>
-			<span class="whitespace-pre-wrap">{pubView.publication.description}</span>
-		</p>
+		<section aria-labelledby="description-heading">
+			<h2 id="description-heading" class="text-lg font-semibold text-surface-900 dark:text-surface-50">Description</h2>
+			<p class="mt-1 text-surface-700 dark:text-surface-400 w-full max-w-full break-words whitespace-pre-wrap">{pubView.publication.description}</p>
+		</section>
 		{#if isMaterial}
 			<MaterialDetails
 				timeEstimate={pubView.publication.materials.timeEstimate}
@@ -761,8 +859,8 @@
 	</div>
 
 	{#key pubView.publication.id}
-		<!--   RIGHT SINGLE 1/4 COLUMN   -->
-		<div class="flex flex-col gap-4">
+		<!--   RIGHT SINGLE 1/4 COLUMN (desktop only, below lg its content is in the block under the title)   -->
+		<div class="hidden lg:flex flex-col gap-4">
 			<img src={imgSrc ? imgSrc : defaultCoverPicturePath } alt="Cover" class="w-full max-h-[400px] object-cover border rounded select-none" draggable="false"/>
 			<div class="flex flex-col gap-2">
 				<UserProp role="Publisher"
@@ -771,12 +869,14 @@
 						  bind:user={pubView.publication.publisher}
 						  subject={pubView.publication}/>
 
-				{#each pubView.publication.maintainers as maintainer}
-					{#if maintainer.id != pubView.publication.publisher.id}
+				{#if otherMaintainers.length <= MAINTAINER_CARDS_LIMIT}
+					{#each otherMaintainers as maintainer (maintainer.id)}
 						<UserProp role="Maintainer" userPhotoUrl={maintainer.profilePicData}
-								view="material" user={maintainer} subject={pubView.publication} />
-					{/if}
-				{/each}
+								  view="material" user={maintainer} subject={pubView.publication} />
+					{/each}
+				{:else}
+					<MaintainersPreview maintainers={otherMaintainers} subject={pubView.publication} />
+				{/if}
 			</div>
 
 			{#if pubView.publication.course !== null}
@@ -787,8 +887,8 @@
 				</div>
 			{/if}
 
-			{#if !isMaterial}
-				<CircuitContributorList contributors={circuitContributors} />
+			{#if circuitContributors.length > 0}
+				<ContributorsPreview contributors={circuitContributors} />
 			{/if}
 		</div>
 	{/key}

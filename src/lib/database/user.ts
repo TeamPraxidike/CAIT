@@ -1,4 +1,5 @@
 import { prisma } from '$lib/database';
+import { isPlaceholderUsername } from '$lib/util/username';
 import { Prisma, UserRole } from '@prisma/client';
 import type { EmailVisibility } from '@prisma/client';
 
@@ -89,33 +90,32 @@ export async function createUser(
  * This ensures that if I delete user VaskoGuenov_2, the next user with the same name would be VaskoGuenov_4. I did not see a point in having
  * complex logic to take up the smallest number available.
  *
+ * Whitespace is removed, since the username is part of the profile and publication URLs ("Ann Marie" + "Smith" -> AnnMarieSmith).
+ *
  * @param firstName
  * @param lastName
+ * @param excludeUserId the user the name is generated for, so they don't count themselves (not set for a new user)
  */
-async function generateUsername(firstName: string, lastName: string) {
-	const users: User[] = await prisma.user.findMany({
+async function generateUsername(firstName: string, lastName: string, excludeUserId?: string) {
+	const otherUsers: User[] = await prisma.user.findMany({
 		where: {
 			firstName: firstName,
 			lastName: lastName,
+			...(excludeUserId && { id: { not: excludeUserId } }),
 		},
 	});
 
-	let maxNumber: number = users.length > 0 ? 1 : 0;
+	let maxNumber: number = otherUsers.length > 0 ? 1 : 0;
 
-	users.forEach((user) => {
+	otherUsers.forEach((user) => {
 		const num = parseInt(user.username.split('_')[1]);
 		if (!isNaN(num) && num > maxNumber) {
 			maxNumber = num;
 		}
 	});
 
-	let username: string;
-	if (maxNumber == 0) {
-		username = firstName + lastName;
-	} else {
-		username = firstName + lastName + '_' + (maxNumber + 1);
-	}
-	return username;
+	const base = (firstName + lastName).replace(/\s+/g, '');
+	return maxNumber == 0 ? base : base + '_' + (maxNumber + 1);
 }
 
 
@@ -194,17 +194,36 @@ export async function editUser(
 	user: userEditData,
 	prismaContext: Prisma.TransactionClient = prisma,
 ): Promise<User> {
-	const username: string = await generateUsername(user.firstName, user.lastName);
+	const firstName = user.firstName.trim();
+	const lastName = user.lastName.trim();
+
+	const dbUser = await prismaContext.user.findUnique({
+		where: { id: user.id },
+		select: { firstName: true, lastName: true, username: true },
+	});
+
+	// The username is part of every profile and publication URL, so it only changes when it has to:
+	// when it is still the placeholder from sign-up, or when the first and/or last name changes.
+	// If the user doesn't exist, nothing is generated and the update below fails with "not found" (P2025, a 404 in the API).
+	let username: string | undefined = undefined;
+	if (dbUser) {
+		const isPlaceholder = isPlaceholderUsername(dbUser.username);
+		const nameChanged = dbUser.firstName.trim() !== firstName || dbUser.lastName.trim() !== lastName;
+		if (isPlaceholder || nameChanged) {
+			username = await generateUsername(firstName, lastName, user.id);
+		}
+	}
 
 	return prismaContext.user.update({
 		where: {
 			id: user.id,
 		},
 		data: {
-			firstName: user.firstName,
-			lastName: user.lastName,
+			firstName,
+			lastName,
 			email: user.email,
-			username: username,
+			// left out when undefined, so the current username stays
+			...(username && { username }),
 			aboutMe: user.aboutMe,
 		},
 	});
